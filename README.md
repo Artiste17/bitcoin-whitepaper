@@ -15,7 +15,7 @@ how to identify any copy from its contents alone, and exactly where proof ends a
 |---|---|---|
 | **August 2008** — *Electronic Cash Without a Trusted Third Party* (the title from the 22 August 2008 email Wei Dai published (mirrored at gwern.net/doc/bitcoin/2008-nakamoto)) | **lost** | unknown; its link was first crawled in 2020, already dead |
 | **3 October 2008** | held | `427c63b364c6db914cf23072a09ffd53ee078397b7c6ab2d604e12865a982faa` |
-| **a January 2009 download** — in the court record | **not held** | no public hash; authenticated in evidence (¶271.9) and used as a control copy. Its date, hashes and text are in evidence that is not published and are not reproduced here |
+| **a January 2009 download** — in the court record | **not held** | no public hash; authenticated in evidence (¶271.9) and used as a control copy. Its hashes and text are not published by the court or the parties and are not reproduced here |
 | **24 March 2009** — canonical | held, chain-anchored | `b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553` |
 
 The fourth version is in the court record and in no public hands. The judgment in **COPA v Wright
@@ -23,7 +23,7 @@ The fourth version is in the court record and in no public hands. The judgment i
 Satoshi shortly after the January 2009 release and who died shortly before the trial began (¶271.9), provided a version of the whitepaper he had downloaded
 in January 2009, which an expert witness (Mr Madden, ¶271.9) authenticated and which was used in the evidence as a
 control copy. That is what the public record states about it, and it is what this project states.
-Its creation date, hashes, size and text are in evidence that is not published; this project does not
+Its hashes, size and text are not published by the court or the parties; this project does not
 reproduce them, so whether it carries the Section 6 fee paragraph — which would date that addition
 against Satoshi's 9 November 2008 fee proposal on the mailing list — is an open question here.
 
@@ -56,8 +56,8 @@ and adjudicated — agree on the same bytes and the same instant, to the second.
 
 Seven plain-text tests. **Four come from Satoshi's own words in dated records** — the 20 August 2008
 email the judgment quotes (¶661) and the 22 August 2008 email Wei Dai published (mirrored at gwern.net/doc/bitcoin/2008-nakamoto) — rather than from any file, which is why they identify even the lost draft.
-**The court-record column is blank on purpose** — the file is in no public hands, and what is in
-evidence about it is not published.
+**The court-record column is blank on purpose** — the file is in no public hands, and its hashes and text are
+not published by the court or the parties.
 
 | test | Aug 2008 (lost) | 3 Oct 2008 | Jan 2009 download (court record) | 24 Mar 2009 |
 |---|---|---|---|---|
@@ -169,11 +169,15 @@ Recorded so nobody repeats them:
   quoting the other.**
 
 **Court material.** This project cites the published judgment, *COPA v Wright* [2024] EWHC 1198 (Ch),
-by paragraph, and nothing else from the proceedings: the expert appendices and witness statements the
+by paragraph, and nothing else from the proceedings. The expert appendices and the exhibits the
 judgment refers to are not published by the court or the parties, and this project does not
-reproduce, re-host or rely on copies of them in circulation. Until 14 September 2026 this page relied
-on one such appendix for the fourth version's hashes, creation time and three sentences of its text;
-that material was removed, and the page now states only what the judgment records.
+reproduce, re-host or rely on copies of them in circulation. A party, COPA, published some witness
+statements and expert reports; this project does not draw on them either, so that each statement here
+can be checked against the judgment alone. Until 14 September 2026 this page relied on one expert
+appendix for the fourth version's hashes, creation time and three sentences of its text; that material
+was removed, and the page now states only what the judgment records.
+
+*Corrected 21 Nov 2026.* This paragraph previously said that the witness statements the judgment refers to were not published by the court or the parties, and the January 2009 version's date was listed as unpublished. COPA published Mr Bohm's witness statement, which gives that version's download date and the creation date in its metadata (¶19; [archived copy](https://web.archive.org/web/20240519201158/https://bitcoindefense.org/wp-content/uploads/2024/03/Witness-Statement-of-Nicholas-Bohm.pdf)).
 
 ---
 
