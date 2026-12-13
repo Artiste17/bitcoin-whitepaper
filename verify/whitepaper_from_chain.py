@@ -6,10 +6,11 @@ as 946 bare-multisig outputs whose "public keys" are really PDF bytes -- 945 hol
 pushes each, plus one holding the 33-byte tail. (The transaction has 948 outputs in total; the last
 two are ordinary P2PKH.) Reassembling them gives back the file byte for byte.
 
-Why this matters to this lab's grading: it is the ONLY copy of any whitepaper version carrying a
-CHAIN-class anchor. Proof-of-work cannot be backdated, so this fixes the canonical text to the block
-that confirmed it -- 2013, not 2008. It says nothing about October 2008, and it is not offered as if
-it did. It does mean the file we ship cannot have been altered since that block.
+Why this matters to this lab's grading: it is the earliest copy of any whitepaper version carrying a
+CHAIN-class anchor (a second embedding, in 2026, is read by whitepaper_from_chain_2026.py). Proof-of-work
+cannot be backdated, so this fixes the canonical text to the block that confirmed it -- 2013, not 2008.
+It says nothing about October 2008. It does mean the canonical file cannot have been altered since that
+block.
 
 Reproducible from any node with txindex (`bitcoin-cli getrawtransaction <txid> 1`) or, as here, from
 a public API so it can be checked without one.

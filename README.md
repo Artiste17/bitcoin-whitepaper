@@ -45,16 +45,16 @@ SHA256: b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553
 The judgment records (¶320) that the court's own control copy, ID_000865, bears a creation date of
 24 March 2009 and is hash-identical to a `Bitcoin.pdf` captured from the SourceForge project by a web
 archive on 28 November 2009 — a capture anyone can download, and which hashes to the value above.
-Together with
-`X-Archive-Orig-Last-Modified: Tue, 24 Mar 2009 17:33:15 GMT` from bitcoin.org's own filesystem and
-the PDF's own `/CreationDate`, three independent classes of evidence — self-asserted, server-recorded
-and adjudicated — agree on the same bytes and the same instant, to the second.
+The PDF's own `/CreationDate` and bitcoin.org's filesystem time,
+`X-Archive-Orig-Last-Modified: Tue, 24 Mar 2009 17:33:15 GMT`, match to the second. SourceForge's own 2009
+file index (Internet Archive capture of 28 November 2009) records the file at 184,292 bytes, MD5
+`d56d71ecadf2137be09d8b1d35c6c042`, released 2009-03-24 17:50:18 UTC.
 
 ---
 
 ## Identify any copy
 
-Seven plain-text tests. **Four come from Satoshi's own words in dated records** — the 20 August 2008
+Seven plain-text tests. **Five come from Satoshi's own words in dated records** — the 20 August 2008
 email the judgment quotes (¶661) and the 22 August 2008 email Wei Dai published (mirrored at gwern.net/doc/bitcoin/2008-nakamoto) — rather than from any file, which is why they identify even the lost draft.
 **The court-record column is blank on purpose** — the file is in no public hands, and its hashes and text are
 not published by the court or the parties.
@@ -104,7 +104,7 @@ different glyphs because the body text changed.
 *`pdf_text.py` exists because the file uses per-font `ToUnicode` CMaps: merge them, as the obvious
 implementation does, and the output is a substitution cipher — `"purely"` decodes as `"ranTBl"`.*
 
-## The canonical file's creation time is confirmed by a server
+## The canonical file's creation time and the server's file time match
 
 The Internet Archive replays the **origin server's** headers when a capture is fetched with `id_`:
 
@@ -117,9 +117,8 @@ the PDF's own /CreationDate  D:20090324113315-06'00' = 2009-03-24 17:33:15 UTC  
 SourceForge mirrors (x3)                               2009-03-24 17:50:18 GMT   <- +17 minutes
 ```
 
-`Last-Modified` on a static file is its **mtime on the serving host's filesystem** — written by
-bitcoin.org's web server, not by the author. A self-asserted creation date, confirmed to the second
-by a server the author did not run. Run `verify/wayback_orig_headers.py`.
+`Last-Modified` on a static file is its **mtime on the serving host's filesystem**; here it matches the PDF's
+own creation date to the second. Run `verify/wayback_orig_headers.py`.
 
 ## How the October draft is dated without trusting the file
 
@@ -136,8 +135,9 @@ author learned it, nor remove a paragraph they had not yet written.
 
 ## What is *not* established
 
-- **No 2008 cryptographic timestamp exists for any version.** The earliest recorded hash of the
-  October draft is January 2015.
+- **No 2008 cryptographic timestamp is known for any version.** The earliest recorded hash of the
+  October draft is January 2015; for the canonical file, SourceForge's file index recorded its MD5 by
+  28 November 2009.
 - The early-November 2008 download rests on a **pseudonymous party's word** — corroborated by the
   file's own content and by a participant from the 2008 thread, but not anchored.
 - The October draft is **not demonstrated** to be the exact bytes behind the 31 October link, only
@@ -155,15 +155,14 @@ Recorded so nobody repeats them:
   Archive's first capture of `bitcoin.org/bitcoin.pdf` is 2010-07-04; Common Crawl's 2008–2009 crawl
   ran during the window and did not visit the domain.
 - **The August draft** — its link has 20 Wayback captures, every one a 404/302/406, earliest 2020.
-  No surviving copy is known; the people who received it in 2008 have not produced one, and Hal
-  Finney died in August 2014.
+  No surviving copy is known.
 - **The December 2008 SourceForge upload** — replaced 2009-03-24; a Wayback gap for that project from
   January to September 2009 means its size was not captured.
 - **The cypherpunks cross-post** (1 Nov 2008) — that list node ran 2005–2013 without public archives.
 - **A third whitepaper file, in six archives and two content searches** — Internet Archive (tested on payload bytes, not just
   capture dates), Common Crawl, archive.today, bitcoin.org's own git history, Arquivo.pt, Vefsafn.is,
   **Software Heritage by content hash**, and **GitHub code search**. Every one controlled: the two
-  held versions are found, and nothing else is. Note that three of these bottom out at the *same*
+  held versions are found, and nothing else is. Note that two of these bottom out at the *same*
   July 2010 Wayback capture — archive.today's apparently independent 2010 row is labelled
   `archived via web.archive.org`. **When two archives agree on the earliest date, check whether one is
   quoting the other.**
@@ -177,7 +176,7 @@ can be checked against the judgment alone. Until 14 September 2026 this page rel
 appendix for the fourth version's hashes, creation time and three sentences of its text; that material
 was removed, and the page now states only what the judgment records.
 
-*Corrected 21 Nov 2026.* This paragraph previously said that the witness statements the judgment refers to were not published by the court or the parties, and the January 2009 version's date was listed as unpublished. COPA published Mr Bohm's witness statement, which gives that version's download date and the creation date in its metadata (¶19; [archived copy](https://web.archive.org/web/20240519201158/https://bitcoindefense.org/wp-content/uploads/2024/03/Witness-Statement-of-Nicholas-Bohm.pdf)).
+*Corrected 20 Nov 2026.* This paragraph previously said that the witness statements the judgment refers to were not published by the court or the parties, and the January 2009 version's date was listed as unpublished. COPA published Mr Bohm's witness statement, which gives that version's download date and the creation date in its metadata (¶19; [archived copy](https://web.archive.org/web/20240519201158/https://bitcoindefense.org/wp-content/uploads/2024/03/Witness-Statement-of-Nicholas-Bohm.pdf)).
 
 ---
 
@@ -190,7 +189,7 @@ was removed, and the page now states only what the judgment records.
 
 Three domains, three remits: **the code**, **the footprint**, **the document**.
 
-MIT © 2026 [parthod0x](https://github.com/parthod0x) (new project material; historical artifacts retain their original notices and licences) · not money, not financial advice · no warranty
+MIT © 2026 [parthod0x](https://github.com/parthod0x) (new project material; historical artifacts retain their original notices and licences) · no warranty
 
 ---
 

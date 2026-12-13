@@ -129,34 +129,33 @@
         emails</b> — see the ladder below.</td>
     </tr>
     <tr>
-      <td><b>3 October 2008</b><br><span class="mono sm">183,697 bytes<br>427c63b3…982faa</span></td>
+      <td><b>3 October 2008</b><br><span class="mono sm">183,697 bytes<br>sha256 427c63b364c6db914cf23072a09ffd53ee078397b7c6ab2d604e12865a982faa</span></td>
       <td><span class="tag t-held">held</span></td>
       <td>The paper as announced. Its abstract matches the 31 October announcement
         <b>word for word</b>. Served byte-identically by
         <a href="https://gwern.net/doc/bitcoin/20081003-nakamoto-bitcoindraft.pdf">gwern.net</a> and
         <a href="https://archive.org/details/bitcoin-a-peer-to-peer-electronic-cash-system">archive.org</a>.
-        Used as a <b>control copy in the expert evidence in COPA v Wright</b> (¶320).</td>
+        The judgment records a control copy, ID_000226, created 3 October 2008 (¶320); it publishes no hash for it.</td>
     </tr>
     <tr>
       <td><b>January 2009 download</b><br><span class="mono sm">in the court record<br>no public hash</span></td>
       <td><span class="tag t-gone">not held</span></td>
-      <td class="v-gone">The judgment in <b>COPA v Wright</b> records (¶271.9) that <b>Nicholas Bohm</b>, a retired
-        solicitor who corresponded with Satoshi shortly after the January 2009 release and who died shortly before the trial began (¶271.9), provided a version of
-        the whitepaper he had downloaded in January 2009, which an expert witness (Mr Madden, ¶271.9) authenticated and which was
-        used in the evidence as a control copy. That is what the public record states, and it is what this page
-        states. Its hashes, size and text are not published by the court or the parties, and this page
-        does not reproduce them.</td>
+      <td class="v-gone">The judgment in <b>COPA v Wright</b> records (¶271.9) that <b>Nicholas Bohm</b>, who
+        corresponded with Satoshi shortly after the January 2009 release, provided a version of the whitepaper he had
+        downloaded in January 2009, which an expert witness authenticated and which was used in the evidence as a control
+        copy. Its hashes, size and text are not published by the court or the parties, and this page does not reproduce them.</td>
     </tr>
     <tr>
-      <td><b>24 March 2009</b><br><span class="mono sm">184,292 bytes<br>b1674191…f4f553</span></td>
+      <td><b>24 March 2009</b><br><span class="mono sm">184,292 bytes<br>sha256 b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553<br>md5 d56d71ecadf2137be09d8b1d35c6c042</span></td>
       <td><span class="tag t-chain">held · chain-anchored</span></td>
       <td>The canonical file — what <span class="mono">bitcoin.org/bitcoin.pdf</span> serves today.
         <b>Embedded in the block chain</b> at block 230009. The court's own control copy
         (ID_000865) is the same file: the judgment records it as created 24 March 2009 and
         hash-identical to a SourceForge web-archive capture of 28 November 2009 (¶320), and that
         capture hashes to <span class="mono">b1674191…f4f553</span>, the bytes recovered from the
-        chain. This is the design as its author last stated it; it is <b>not</b> a witness to
-        October 2008.</td>
+        chain. SourceForge&rsquo;s own 2009 file index, captured 28 November 2009, records it at 184,292 bytes, MD5
+        <span class="mono">d56d71ec…</span>, released 24 March 2009 17:50:18 UTC. This is the design as its author last
+        stated it; it is <b>not</b> a witness to October 2008.</td>
     </tr>
   </table></div>
 
@@ -165,10 +164,8 @@
     <p class="sm">A file named for the October 2008 draft is published on GitHub for technical
       comparison, and it is <b>not</b> that draft: it is the same document <b>re-saved on 30 March
       2024</b>. This is easy to miss because re-saving preserves the original creation date, and it
-      is an ordinary by-product of opening a PDF in an analysis tool — <b>nothing here suggests the
-      publisher intended to mislead anyone</b>, and their 2009 file is byte-identical to the
-      canonical. It is noted because the artifact is easy to mistake for an original, not because
-      anything is wrong with the work it belongs to.</p>
+      is an ordinary by-product of opening a PDF in an analysis tool, and the same publisher&rsquo;s 2009 file is
+      byte-identical to the canonical.</p>
 <pre>                        bytes     sha256          /CreationDate            /ModDate
 the re-save           188,867   <b>f5aa8f4b…</b>   D:20081003134958-07'00'  <b>D:20240330175340+10'00'</b>
 the genuine draft     <b>183,697</b>   <b>427c63b3…</b>   D:20081003134958-07'00'  (none)</pre>
@@ -179,14 +176,13 @@ the genuine draft     <b>183,697</b>   <b>427c63b3…</b>   D:20081003134958-07'
       genuine draft and unequal in the re-save.</b> Its text is the October text (no fee paragraph),
       so only the file differs — but <b>anyone publishing its hash as “the 3 October 2008 whitepaper”
       is publishing the fingerprint of a 2024 file</b>.</p>
-    <p class="sm">This is the second such near-miss we have caught, and the reason
-      <span class="mono">verify/audit_published_hashes.py</span> exists.</p>
+    <p class="sm"><span class="mono">verify/audit_published_hashes.py</span> checks published hashes against the files.</p>
   </div>
 </section>
 
 <section>
   <h2>Identify any copy in ten seconds</h2>
-  <p class="lead">Seven tests, all plain-text searches. <b>Four of them come from Satoshi's own words in
+  <p class="lead">Seven tests, all plain-text searches. <b>Five of them come from Satoshi's own words in
     dated records</b> — the 20 August 2008 email the judgment quotes (¶661) and the 22 August email
     <a href="https://gwern.net/doc/bitcoin/2008-nakamoto">Wei Dai published</a> — rather than from any file,
     which is why they can identify even the lost draft. <b>The court-record column is blank on purpose</b>: the file
@@ -346,20 +342,18 @@ before   9 Nov 2008                                 — lacks a paragraph they h
   <div class="quote">“After significant scrutiny and verification via third party sources, he
     identified {ID_000226} and {ID_000865} as suitable <b>‘control’ copies</b> of versions of the
     Bitcoin White Paper. <b>{ID_000226} has a creation date of 3 October 2008.</b>”
-    <cite>the 3 October draft, used as a control copy</cite></div>
+    <cite>the judgment, on the two control copies</cite></div>
   <div class="quote">“The White Paper was <b>not written in LaTeX but in OpenOffice 2.4</b> (a finding
     consistent with the metadata of the public Bitcoin White Paper versions).”
     <cite>¶303.1 — the Joint Statement of <i>both parties'</i> experts</cite></div>
   <div class="quote">“{ID_000865} bears a creation date of 24 March 2009 and is hash identical to a file ‘Bitcoin.pdf’
     from a web archive capture dating to 28 November 2009 from the sourceforge.net project.”
     <cite>¶320 — and that capture hashes to <b>b1674191…f4f553</b>, the file recovered from the block chain</cite></div>
-  <p class="lead" style="margin-top:1rem">So the canonical file's identity is attested by
-    <b>three independent classes at once</b>, agreeing to the second and to the byte: the PDF's own
-    <span class="mono">/CreationDate</span>; <b>bitcoin.org's own filesystem</b>, recovered as
-    <span class="mono">X-Archive-Orig-Last-Modified: Tue, 24 Mar 2009 17:33:15 GMT</span>; and a
-    judgment's own record</b> of the copy the court used as its control (¶320). A self-claim,
-    a web server the author did not run, and a finding in a public judgment — all naming the
-    same instant and the same bytes.</p>
+  <p class="lead" style="margin-top:1rem">So three records bear on the canonical file: the PDF's own
+    <span class="mono">/CreationDate</span> and <b>bitcoin.org's filesystem time</b>, recovered as
+    <span class="mono">X-Archive-Orig-Last-Modified: Tue, 24 Mar 2009 17:33:15 GMT</span>, which match to the
+    second; and the judgment's record of the court's control copy as hash-identical to the 2009 SourceForge
+    capture (¶320).</p>
   <p class="sm">The judgment also records that <b>OpenOffice 2.4.0 was released on 26 March 2008</b>
     (¶271.1) — a floor on any document claiming that toolchain — and the expert's summary, quoted in the judgment at ¶193, states that a document could be made <i>“by downloading and running that software on a computer
     (or virtual computer) with a <b>backdated clock</b>.”</i> Which is precisely why the dating above
@@ -400,7 +394,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
     <tr><td class="mono">2008-08-18</td><td>bitcoin.org registered</td><td>RDAP, still live. <b>Registrant not recorded</b>; the attribution to Satoshi is the court's agreed background (¶23.1), not a registry fact</td></tr>
     <tr><td class="mono"><b>2008-08-20</b></td><td><b>Satoshi emails Adam Back</b> — the earliest known Satoshi communication</td><td>quoted in the judgment at ¶661</td></tr>
     <tr><td class="mono">2008-08-21</td><td>Back replies, pointing them to b-money</td><td>quoted in the judgment at ¶663</td></tr>
-    <tr><td class="mono">2008-08-22</td><td>Satoshi emails Wei Dai for the b-money year</td><td>published by Wei Dai; quoted in <i>The Sunday Times</i>, 2014</td></tr>
+    <tr><td class="mono">2008-08-22</td><td>Satoshi emails Wei Dai for the b-money year</td><td><a href="https://gwern.net/doc/bitcoin/2008-nakamoto">published by Wei Dai</a></td></tr>
     <tr><td class="mono">2008-10-03</td><td>the surviving draft's creation date</td><td>the file's own metadata — corroborative only</td></tr>
     <tr><td class="mono">2008-10-05</td><td><span class="mono">nakamoto2</span> SourceForge account created</td><td>archived user page (server-set) <b>and</b> ¶23.3</td></tr>
     <tr><td class="mono">2008-10-31</td><td><b>the paper announced</b>, abstract quoted inline</td><td><a href="https://www.metzdowd.com/pipermail/cryptography/2008-October/014810.html">metzdowd archive</a>, in server-recorded arrival order</td></tr>
@@ -443,8 +437,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
 
     <li><b>A widely-repeated puzzle, and the answer is the other machine.</b> Two January 2009
       emails appear to have been logged by their recipient's server <i>before</i> the sender's
-      server stamped them &mdash; an impossible ordering of about 37.6 minutes, published as
-      unexplained in 2020. With only two machines in view, a difference tells you they disagree and
+      server stamped them &mdash; an impossible ordering of about 37.6 minutes. With only two machines in view, a difference tells you they disagree and
       <b>nothing about which one is wrong</b>. A third clock settles it:
       <div class="tw"><table>
         <tr><th>pair</th><th>difference</th><th>evidence</th></tr>
@@ -471,9 +464,8 @@ before   9 Nov 2008                                 — lacks a paragraph they h
   <p class="lead">The part that makes the rest usable. These are <b>searched negatives</b>, not
     untried routes — recorded so nobody repeats them.</p>
   <ul class="sm">
-    <li><b>The 2008 bytes — on six independent archives.</b> No capture, download or published
-      hash of <span class="mono">bitcoin.org/bitcoin.pdf</span> from 2008 exists anywhere. This is
-      now established against <b>six instruments, not one</b>:
+    <li><b>The 2008 bytes — on six independent archives.</b> None of six archives holds a capture, download or published
+      hash of <span class="mono">bitcoin.org/bitcoin.pdf</span> from 2008:
       <div class="tw"><table>
         <tr><th>archive</th><th>earliest record of that URL</th></tr>
         <tr><td>Internet Archive</td><td><b>2010-07-04</b> — 499 CDX rows; two real payloads in total, neither is the missing file</td></tr>
@@ -483,7 +475,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
         <tr><td>Arquivo.pt (Portugal)</td><td><b>2014-11-27.</b> Host-wide: zero rows before 2010</td></tr>
         <tr><td>Vefsafn.is (Iceland)</td><td><b>2011-08-04</b></td></tr>
       </table></div>
-      <span class="sm">Three of the six bottom out at the <i>same</i> July 2010 capture — worth
+      <span class="sm">Two of the six bottom out at the <i>same</i> July 2010 capture — worth
       knowing, because two archives sharing an earliest date looks like corroboration until one turns
       out to be quoting the other. The two national archives were checked against that failure mode
       and pass it: <b>zero exact-second timestamp collisions</b> with the Internet Archive. Both hold
@@ -492,7 +484,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
       <b>9 December 2010</b> they wrote out the transaction themselves
       (<span class="mono">txout: 0.00 &lt;appid, hash&gt; OP_CHECKSIG</span>) and endorsed Hal Finney's
       simpler method of converting a file's hash to an address and paying it. <b>They used neither.</b>
-      Every on-chain channel has been scanned across their entire active era, for all known versions, in
+      Every on-chain channel has been scanned across their entire active era, for both held versions, in
       both byte orders, under MD5 / SHA-1 / SHA-256 / double-SHA-256 / HASH160:
       <div class="tw"><table>
         <tr><th>channel</th><th>scope</th><th>result</th></tr>
@@ -504,7 +496,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
       </table></div>
       <span class="sm">The two hits are both derived from the <i>canonical</i> paper and both are
       later third-party acts: a 2013 bulk send of 83 one-satoshi outputs, and a 2014 bot that stamped
-      100 files in eight weeks. <b>Nothing for any third version.</b> A holder of one could have proved it this way, cheaply
+      100 files in eight weeks. A holder of another version could have proved it this way, cheaply
       and by Satoshi's own method, without publishing a byte of it. <b>Every negative above has a passing control behind it</b>; an empty
       result and a broken query are indistinguishable without one.</span></li>
 
@@ -514,11 +506,9 @@ before   9 Nov 2008                                 — lacks a paragraph they h
       a byte size, a download count, and no payload. The archive could only have recorded a
       <i>description</i> of the draft. Its link — <span class="mono">upload.ae/file/6157/ecash-pdf.html</span>
       — has 20 Wayback captures, <b>every one a 404, 302 or 406</b>, earliest 2020: already dead when
-      first crawled. No surviving copy is known: the people who received it in 2008 have not produced
-      one, and Hal Finney died in August 2014.</li>
+      first crawled. No surviving copy is known.</li>
     <li><b>The December 2008 SourceForge file.</b> Replaced on 2009-03-24. Its size was not captured
-      — there is a Wayback gap for that project from January to September 2009, and the file-detail
-      page is the only page carrying a size. <b>Not recoverable by machine</b> — and it was downloaded <b>once</b>, see below.</li>
+      — there is a Wayback gap for that project from January to September 2009, and no record of its size survives. <b>Not recoverable by machine</b> — and it was downloaded <b>once</b>, see below.</li>
     <li><b>The cypherpunks cross-post.</b> The announcement was forwarded to
       <span class="mono">cypherpunks@al-qaeda.net</span> on 1 Nov 2008 — one of several independent
       relays of the cypherpunks mailing list, the domain being its operator's choice and unrelated to
@@ -531,7 +521,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
       reproduce, re-host or rely on copies of them in circulation. A party, COPA, published some witness
       statements and expert reports; this page does not draw on them either, so that each statement here
       can be checked against the judgment alone.
-      <i>Corrected 21 Nov 2026:</i> this note previously said that the witness statements the judgment refers to were not published by the court or the parties, and this page listed the January 2009 version&rsquo;s date as unpublished. COPA published Mr Bohm&rsquo;s witness statement, which gives that version&rsquo;s download date and the creation date in its metadata (¶19; <a href="https://web.archive.org/web/20240519201158/https://bitcoindefense.org/wp-content/uploads/2024/03/Witness-Statement-of-Nicholas-Bohm.pdf">archived copy</a>).</li>
+      <i>Corrected 20 Nov 2026:</i> this note previously said that the witness statements the judgment refers to were not published by the court or the parties, and this page listed the January 2009 version&rsquo;s date as unpublished. COPA published Mr Bohm&rsquo;s witness statement, which gives that version&rsquo;s download date and the creation date in its metadata (¶19; <a href="https://web.archive.org/web/20240519201158/https://bitcoindefense.org/wp-content/uploads/2024/03/Witness-Statement-of-Nicholas-Bohm.pdf">archived copy</a>).</li>
   </ul>
 </section>
 
@@ -649,10 +639,11 @@ before   9 Nov 2008                                 — lacks a paragraph they h
     with a key established as the author’s independently of the claim. Three things stand in the
     way, and the third is the one usually missed.</p>
   <ul class="sm">
-    <li><b>No such signature exists.</b> No message signature from any key attributed to Satoshi is
-      known. The early coinbase keys attributed to Satoshi by convention — an attribution, not a
-      proof — have produced only transaction signatures: block 9’s key spending to Hal Finney in
-      block 170, for example, and the spends that followed. <b>Those are transaction signatures.</b> A Bitcoin transaction signature covers a
+    <li><b>No such signature is known.</b> No message signature is known from the genesis key, or from any key on
+      both published Patoshi lists. The keys of 145 coinbases mined between May 2009 and January 2010 signed one text
+      published on 25 May 2020 (<a href="https://web.archive.org/web/20200525113441/https://paste.debian.net/plain/1148565">archived copy</a>), and the signatures verify; they show that those keys were held when
+      the signatures were made, not by whom, and the text does not name its signer. Otherwise the early keys appear in
+      transaction signatures, such as block 9’s coinbase spent in block 170. <b>Those are transaction signatures.</b> A Bitcoin transaction signature covers a
       hash of the transaction; a message signature covers a hash of the message. For one to double
       as the other you would need a second-preimage collision in SHA-256 — which is the thing
       SHA-256 exists to prevent.</li>
@@ -669,15 +660,15 @@ before   9 Nov 2008                                 — lacks a paragraph they h
     is achievable rather than short of something that was available:</p>
   <div class="tw"><table>
     <tr><th>standard</th><th>status</th></tr>
-    <tr><td>a signature by a known-Satoshi key</td><td><b>impossible</b> — see above</td></tr>
+    <tr><td>a signature by a known-Satoshi key</td><td><b>none known</b> — see above</td></tr>
     <tr><td>an on-chain commitment by the author</td><td><b>none found</b> — five channels scanned with passing controls, two of them to block 150,000</td></tr>
     <tr><td>independent custodians holding identical bytes</td><td><b>yes</b> — SourceForge, the Internet Archive, Arquivo.pt, Vefsafn.is, and the block chain</td></tr>
     <tr><td>examined in the expert evidence in COPA v Wright, tested at trial (¶320)</td><td><b>yes</b> — used as a control copy in COPA v Wright</td></tr>
     <tr><td>internal evidence bracketing the date</td><td><b>yes</b> — the b-money citation, on both sides</td></tr>
   </table></div>
 
-  <p><b>The canonical whitepaper is among the best-attested documents of its era. It is not a
-    verified-<i>authored</i> one, and the three points above are why no signature would make it so.</b> Cryptographic proof that
+  <p><b>The canonical whitepaper is not a verified-<i>authored</i> document, and the three points above are why
+    no signature would make it so.</b> Cryptographic proof that
     Satoshi wrote a particular file is not something the mathematics can supply.</p>
 </section>
 
@@ -689,25 +680,22 @@ before   9 Nov 2008                                 — lacks a paragraph they h
     independent 2015 records, confirmed by a participant from the 2008 thread, a control copy
     in the High Court, sharing six byte-identical font programs and its entire toolchain with the
     canonical, and bracketed on both sides by evidence that is not its own metadata.</p>
-  <p><b>As “the canonical paper, the one bitcoin.org serves”</b> — that question is now closed. Its
-    bytes are in the block chain; its creation instant is confirmed to the second by a web server the
-    author did not run; and a High Court expert publishes its MD5 and SHA256, both matching the file
-    recovered from the chain. Self-claim, server record and adjudicated finding agree completely.
-    There is nothing left to establish about it.</p>
+  <p><b>As “the canonical paper, the one bitcoin.org serves”</b>: its bytes are in the block chain; its
+    /CreationDate matches bitcoin.org's filesystem time to the second; SourceForge's 2009 file index records its size
+    and MD5; and the judgment records the court's control copy as hash-identical to the 2009 SourceForge capture (¶320).</p>
   <p><b>What is not established:</b> no 2008 cryptographic timestamp
-    exists for any version. The earliest recorded hash is January 2015. The early-November download
+    is known for any version. The earliest recorded hash of the October draft is January 2015; for the canonical file,
+    SourceForge's file index recorded its MD5 by 28 November 2009. The early-November download
     rests on a pseudonymous party's word — corroborated by content, but not anchored. And it is not
     <i>demonstrated</i> to be the exact bytes behind the 31 October link, only the simplest
     explanation of every observation.</p>
-  <p><b>That residual doubt is not a gap in this research.</b> It is a property of the 2008 record:
-    nobody hashed the file at the time, and no one can retroactively. Anyone claiming cryptographic
-    certainty about an October 2008 document is overstating. What can be done is to state exactly
-    where the line falls — which is what this page is for.</p>
+  <p>The residual doubt is a property of the 2008 record: no hash from 2008 is known, and none can be made
+    retroactively. This page states where the line falls.</p>
 </section>
 
 <footer aria-label="provenance and license">
   <div class="fbrand">◆ The Bitcoin Whitepaper — provenance</div>
-  <p><span class="k">verify</span> &nbsp;whitepaper_from_chain.py · pdf_structure.py · pdf_fonts.py · pdf_text.py · pdf_text_deep.py · wayback_orig_headers.py · sourceforge_download_stats.py · audit_published_hashes.py</p>
+  <p><span class="k">verify</span> &nbsp;whitepaper_from_chain.py · whitepaper_from_chain_2026.py · pdf_structure.py · pdf_fonts.py · pdf_text.py · pdf_text_deep.py · wayback_orig_headers.py · sourceforge_download_stats.py · audit_published_hashes.py</p>
   <p><span class="k">classes</span> &nbsp;proof-of-work &gt; server-recorded &gt; adjudicated &gt; archive-position &gt; self-asserted</p>
   <p><span class="k">sources</span> &nbsp;metzdowd.com pipermail · Internet Archive · SourceForge · the block chain · [2024] EWHC 1198 (Ch)</p>
   <p style="margin-top:12px"><span class="k">related</span> &nbsp;<a href="https://bitcoin-lab.org">Original Bitcoin Laboratory</a> — executable reconstruction of the earliest Bitcoin ·
@@ -716,7 +704,7 @@ before   9 Nov 2008                                 — lacks a paragraph they h
     <a href="https://github.com/original-bitcoin-laboratory/bitcoin-whitepaper">source</a> ·
     experimental laboratory research, in progress, no conclusions beyond the findings ·
     not money, not financial advice · no warranty</p>
-  <p><a href="https://github.com/original-bitcoin-laboratory/bitcoin-whitepaper/blob/main/RIGHTS.md">Rights, sourcing &amp; corrections</a> — independent research; not affiliated with any party; not financial advice.</p>
+  <p><a href="https://github.com/original-bitcoin-laboratory/bitcoin-whitepaper/blob/main/RIGHTS.md">Rights, sourcing &amp; corrections</a> — independent research; not affiliated with any party.</p>
 </footer>
 
 </main>
