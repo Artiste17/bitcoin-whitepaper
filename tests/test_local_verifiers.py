@@ -1,0 +1,156 @@
+import hashlib
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+
+VERIFY = Path(__file__).resolve().parents[1] / "verify"
+
+
+def pdf_object(number, body):
+    return f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n"
+
+
+def flate_stream(payload, extra=b""):
+    compressed = zlib.compress(payload)
+    length = str(len(compressed)).encode("ascii")
+    return (
+        b"<< /Filter /FlateDecode /Length " + length + b" " + extra
+        + b" >>\nstream\n" + compressed + b"\nendstream"
+    )
+
+
+def text_pdf(first_map, second_map, content, second_font=b"/Subtype /Type1"):
+    # Put the font resource dictionary inside a compressed object stream.
+    index = b"5 0 "
+    resources = index + b"<< /F1 1 0 R /F2 2 0 R >>"
+    stream_fields = b"/Type /ObjStm /N 1 /First " + str(len(index)).encode("ascii")
+    return b"%PDF-1.5\n" + b"".join([
+        pdf_object(1, b"<< /Type /Font /Subtype /Type1 /ToUnicode 7 0 R >>"),
+        pdf_object(2, b"<< /Type /Font " + second_font + b" /ToUnicode 8 0 R >>"),
+        pdf_object(3, flate_stream(content)),
+        pdf_object(4, b"<< /Font 5 0 R >>"),
+        pdf_object(6, flate_stream(resources, stream_fields)),
+        pdf_object(7, flate_stream(first_map)),
+        pdf_object(8, flate_stream(second_map)),
+    ]) + b"%%EOF\n"
+
+
+def font_program(glyph):
+    header = struct.pack(">IHHHH", 0x00010000, 2, 32, 1, 0)
+    directory = struct.pack(">4sIII4sIII", b"head", 0, 44, 54, b"glyf", 0, 100, 4)
+    return header + directory + bytes(56) + glyph
+
+
+def font_pdf(glyph):
+    return b"%PDF-1.5\n" + b"".join([
+        pdf_object(1, b"<< /BaseFont /ABCDEF+Body /FontDescriptor 2 0 R >>"),
+        pdf_object(2, b"<< /FontFile2 3 0 R >>"),
+        pdf_object(3, flate_stream(font_program(glyph))),
+        pdf_object(4, b"<< /BaseFont /GHIJKL+Title /FontDescriptor 5 0 R >>"),
+        pdf_object(5, b"<< /FontFile2 6 0 R >>"),
+        pdf_object(6, flate_stream(font_program(b"same"))),
+    ]) + b"%%EOF\n"
+
+
+class LocalVerifiers(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def run_script(self, name, *args, exit_code=0):
+        result = subprocess.run(
+            [sys.executable, str(VERIFY / name), *(str(arg) for arg in args)],
+            cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
+        )
+        self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_structure_reports_page_count_id_and_font_order(self):
+        first = self.root / "first.pdf"
+        second = self.root / "second.pdf"
+        fixture = (
+            b"%PDF-1.5\n"
+            + pdf_object(1, b"<< /Type /Pages /Count 1 >>")
+            + pdf_object(2, b"<< /Type /Page /Parent 1 0 R >>")
+            + pdf_object(3, b"<< /BaseFont /ABCDEF+Body >>")
+            + pdf_object(4, b"<< /BaseFont /GHIJKL+Title >>")
+            + b"trailer << /ID [<abcd><abcd>] >>\n%%EOF\n"
+        )
+        first.write_bytes(fixture)
+        second.write_bytes(fixture.replace(b"<abcd><abcd>", b"<abcd><abce>"))
+        output = self.run_script("pdf_structure.py", first, second)
+        self.assertRegex(output, r"(?m)^\s*version\s+%PDF-1\.5\s+%PDF-1\.5$")
+        self.assertRegex(output, r"(?m)^\s*pages\s+1\s+1$")
+        self.assertIn("yes -- never re-saved", output)
+        self.assertIn("no -- re-saved", output)
+        self.assertLess(output.index("ABCDEF+Body"), output.index("GHIJKL+Title"))
+        self.assertIn("identical font set AND order across all inputs: True", output)
+
+    def test_font_comparison_reports_a_change_in_the_glyph_table(self):
+        first = self.root / "first.pdf"
+        second = self.root / "second.pdf"
+        first.write_bytes(font_pdf(b"test"))
+        second.write_bytes(font_pdf(b"tent"))
+        output = self.run_script("pdf_fonts.py", first, second)
+        self.assertIn("byte-identical font programs: 1/2", output)
+        self.assertRegex(output, r"glyf\s+len=4\s+differing: 1")
+        self.assertRegex(output, r"head\s+len=54\s+differing: 0")
+
+    def test_basic_text_uses_each_fonts_own_map(self):
+        sample = self.root / "basic.pdf"
+        output = self.root / "basic.txt"
+        sample.write_bytes(text_pdf(
+            b"1 beginbfchar\n<01> <0041>\nendbfchar",
+            b"1 beginbfchar\n<01> <0058>\nendbfchar",
+            b"BT /F1 12 Tf [<01>] TJ /F2 12 Tf [<01>] TJ ET",
+        ))
+        self.run_script("pdf_text.py", sample, output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "A X")
+
+    def test_deep_text_decodes_literal_and_two_byte_glyph_codes(self):
+        sample = self.root / "deep.pdf"
+        output = self.root / "deep.txt"
+        sample.write_bytes(text_pdf(
+            b"1 beginbfrange\n<01> <02> <0041>\nendbfrange",
+            b"1 beginbfchar\n<0001> <03A9>\nendbfchar\n"
+            b"1 beginbfrange\n<0002> <0003> [<00660069> <D83DDE00>]\nendbfrange",
+            rb"BT /F1 12 Tf (\001\002) Tj /F2 12 Tf [<00010002> <0003>] TJ ET",
+            second_font=b"/Subtype /Type0 /Encoding /Identity-H",
+        ))
+        log = self.run_script("pdf_text_deep.py", sample, "--out", output, "--search", "AB")
+        self.assertEqual(output.read_text(encoding="utf-8"), "AB\u03a9fi\U0001f600")
+        self.assertIn("'AB': 1 hits", log)
+
+    def audit_fixture(self):
+        docs = self.root / "docs"
+        artifacts = self.root / "artifacts"
+        docs.mkdir()
+        artifacts.mkdir()
+        fixture = b"synthetic artifact for the hash audit\n"
+        (artifacts / "fixture.bin").write_bytes(fixture)
+        return docs, artifacts, hashlib.sha256(fixture).hexdigest()
+
+    def test_hash_audit_distinguishes_confirmed_and_unknown(self):
+        docs, artifacts, digest = self.audit_fixture()
+        (docs / "hashes.md").write_text(f"{digest}\n{'0' * 64}\n", encoding="utf-8")
+        log = self.run_script("audit_published_hashes.py", docs, "--artifacts", artifacts)
+        self.assertRegex(log, r"CONFIRMED against a local artifact\s+: 1")
+        self.assertRegex(log, r"no local artifact to check against\s+: 1")
+        self.assertIn("no near-misses", log)
+
+    def test_hash_audit_fails_on_a_near_miss(self):
+        docs, artifacts, digest = self.audit_fixture()
+        typo = digest[:-1] + ("0" if digest[-1] != "0" else "1")
+        (docs / "hashes.html").write_text(f"<code>{typo}</code>", encoding="utf-8")
+        log = self.run_script(
+            "audit_published_hashes.py", docs, "--artifacts", artifacts, exit_code=1,
+        )
+        self.assertIn("1 NEAR-MISS(ES)", log)
+        self.assertIn(typo, log)
+        self.assertIn(digest, log)

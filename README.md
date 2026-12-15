@@ -104,6 +104,15 @@ different glyphs because the body text changed.
 *`pdf_text.py` exists because the file uses per-font `ToUnicode` CMaps: merge them, as the obvious
 implementation does, and the output is a substitution cipher — `"purely"` decodes as `"ranTBl"`.*
 
+### Run the offline verifier tests
+
+From the repository root, run `python -m unittest discover -s tests -v` with
+Python 3.9 or later. The suite uses synthetic PDF fragments, local hash fixtures
+and mocked HTTP responses for the chain and archive tools. It exercises the
+verifiers without downloading historical files or contacting public APIs.
+GitHub Actions runs the same suite on pull requests targeting `main` and on
+pushes to `main` or `test/**` branches, including in forks with Actions enabled.
+
 ## The canonical file's creation time and the server's file time match
 
 The Internet Archive replays the **origin server's** headers when a capture is fetched with `id_`:
