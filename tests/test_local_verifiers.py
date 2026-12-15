@@ -89,6 +89,8 @@ class LocalVerifiers(unittest.TestCase):
         self.assertRegex(output, r"(?m)^\s*pages\s+1\s+1$")
         self.assertIn("yes -- never re-saved", output)
         self.assertIn("no -- re-saved", output)
+        # Column order: the first file kept its /ID pair, the second did not.
+        self.assertRegex(output, r"yes -- never re-saved\s+no -- re-saved")
         self.assertLess(output.index("ABCDEF+Body"), output.index("GHIJKL+Title"))
         self.assertIn("identical font set AND order across all inputs: True", output)
 
@@ -118,9 +120,9 @@ class LocalVerifiers(unittest.TestCase):
         output = self.root / "deep.txt"
         sample.write_bytes(text_pdf(
             b"1 beginbfrange\n<01> <02> <0041>\nendbfrange",
-            b"1 beginbfchar\n<0001> <03A9>\nendbfchar\n"
+            b"1 beginbfchar\n<0101> <03A9>\nendbfchar\n"
             b"1 beginbfrange\n<0002> <0003> [<00660069> <D83DDE00>]\nendbfrange",
-            rb"BT /F1 12 Tf (\001\002) Tj /F2 12 Tf [<00010002> <0003>] TJ ET",
+            rb"BT /F1 12 Tf (\001\002) Tj /F2 12 Tf [<01010002> <0003>] TJ ET",
             second_font=b"/Subtype /Type0 /Encoding /Identity-H",
         ))
         log = self.run_script("pdf_text_deep.py", sample, "--out", output, "--search", "AB")

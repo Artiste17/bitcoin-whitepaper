@@ -6,3 +6,6 @@
 .env.*
 *.token
 BLOCKSTREAM_TOKEN*
+
+# Bytecode written when the tests in tests/ are run.
+__pycache__/
