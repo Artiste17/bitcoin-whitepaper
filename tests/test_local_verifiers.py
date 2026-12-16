@@ -63,12 +63,14 @@ class LocalVerifiers(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
 
-    def run_script(self, name, *args, exit_code=0):
+    def run_script(self, name, *args, exit_code=0, stderr_contains=None):
         result = subprocess.run(
             [sys.executable, str(VERIFY / name), *(str(arg) for arg in args)],
             cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
         )
         self.assertEqual(result.returncode, exit_code, result.stdout + result.stderr)
+        if stderr_contains is not None:
+            self.assertIn(stderr_contains, result.stderr)
         return result.stdout
 
     def test_structure_reports_page_count_id_and_font_order(self):
@@ -145,6 +147,26 @@ class LocalVerifiers(unittest.TestCase):
         self.assertRegex(log, r"CONFIRMED against a local artifact\s+: 1")
         self.assertRegex(log, r"no local artifact to check against\s+: 1")
         self.assertIn("no near-misses", log)
+
+    def test_hash_audit_rejects_invalid_directories(self):
+        docs, artifacts, _ = self.audit_fixture()
+        missing = self.root / "missing"
+        file_path = artifacts / "fixture.bin"
+        cases = (
+            (missing, artifacts, missing),
+            (docs, missing, missing),
+            (docs, file_path, file_path),
+        )
+        for doc_dir, artifact_dir, invalid in cases:
+            with self.subTest(doc_dir=doc_dir, artifact_dir=artifact_dir):
+                self.run_script(
+                    "audit_published_hashes.py", doc_dir, "--artifacts", artifact_dir,
+                    exit_code=2, stderr_contains=f"not a directory: {invalid}",
+                )
+
+    def test_hash_audit_requires_a_directory_after_artifacts_flag(self):
+        log = self.run_script("audit_published_hashes.py", self.root, "--artifacts", exit_code=2)
+        self.assertIn("Usage:", log)
 
     def test_hash_audit_fails_on_a_near_miss(self):
         docs, artifacts, digest = self.audit_fixture()

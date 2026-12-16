@@ -14,6 +14,7 @@ What it does:
 
 Usage:  python audit_published_hashes.py <doc-dir> [<doc-dir> ...] --artifacts <dir> [<dir> ...]
 Exit code 1 if any near-miss is found.
+Exit code 2 for missing or invalid directory arguments.
 """
 
 # KNOWN LOOK-ALIKE (added 2026-08-06). A 2024 re-save of the 3 October 2008 draft circulates on
@@ -41,8 +42,13 @@ if "--artifacts" in argv:
     doc_dirs, art_dirs = argv[:i], argv[i + 1:]
 else:
     doc_dirs, art_dirs = argv, argv
-if not doc_dirs:
+if not doc_dirs or not art_dirs:
     print(__doc__); sys.exit(2)
+
+for directory in dict.fromkeys(doc_dirs + art_dirs):
+    if not os.path.isdir(directory):
+        print(f"error: not a directory: {directory}", file=sys.stderr)
+        sys.exit(2)
 
 
 def walk(dirs, exts=None):
