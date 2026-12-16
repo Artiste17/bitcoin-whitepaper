@@ -42,17 +42,23 @@ def probe(path):
 paths = sys.argv[1:]
 if not paths:
     print(__doc__); sys.exit(2)
-rows = {os.path.basename(p): probe(p) for p in paths}
-fields = [k for k in next(iter(rows.values())) if not k.startswith("_")]
-print(f"  {'field':18s} " + "".join(f"{n[:24]:>26s}" for n in rows))
+rows = [probe(path) for path in paths]
+labels = [os.path.basename(path) for path in paths]
+if len({label[:24] for label in labels}) < len(labels):
+    labels = [f"[{index}] {label}" for index, label in enumerate(labels, 1)]
+    for label, path in zip(labels, paths):
+        print(f"  {label}: {path}")
+    print()
+
+fields = [k for k in rows[0] if not k.startswith("_")]
+print(f"  {'field':18s} " + "".join(f"{label[:24]:>26s}" for label in labels))
 print("  " + "-" * (18 + 26 * len(rows)))
 for f in fields:
-    print(f"  {f:18s} " + "".join(f"{str(r[f])[:24]:>26s}" for r in rows.values()))
+    print(f"  {f:18s} " + "".join(f"{str(r[f])[:24]:>26s}" for r in rows))
 
 print("\n  embedded font subsets, in embedding order")
-names = list(rows)
-maxn = max(len(r["_fonts"]) for r in rows.values())
+maxn = max(len(r["_fonts"]) for r in rows)
 for i in range(maxn):
-    print("  " + "".join(f"{(r['_fonts'][i] if i < len(r['_fonts']) else '—')[:30]:>32s}" for r in rows.values()))
-sets = [tuple(r["_fonts"]) for r in rows.values()]
+    print("  " + "".join(f"{(r['_fonts'][i] if i < len(r['_fonts']) else '—')[:30]:>32s}" for r in rows))
+sets = [tuple(r["_fonts"]) for r in rows]
 print(f"\n  identical font set AND order across all inputs: {len(set(sets)) == 1}")

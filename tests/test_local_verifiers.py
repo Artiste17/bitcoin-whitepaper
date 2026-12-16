@@ -40,17 +40,19 @@ def text_pdf(first_map, second_map, content, second_font=b"/Subtype /Type1"):
     ]) + b"%%EOF\n"
 
 
-def font_program(glyph):
+def font_program(glyph, head_padding=0):
     header = struct.pack(">IHHHH", 0x00010000, 2, 32, 1, 0)
-    directory = struct.pack(">4sIII4sIII", b"head", 0, 44, 54, b"glyf", 0, 100, 4)
-    return header + directory + bytes(56) + glyph
+    directory = struct.pack(
+        ">4sIII4sIII", b"head", 0, 44 + head_padding, 54, b"glyf", 0, 100 + head_padding, len(glyph),
+    )
+    return header + directory + bytes(56 + head_padding) + glyph
 
 
-def font_pdf(glyph):
+def font_pdf(glyph, head_padding=0):
     return b"%PDF-1.5\n" + b"".join([
         pdf_object(1, b"<< /BaseFont /ABCDEF+Body /FontDescriptor 2 0 R >>"),
         pdf_object(2, b"<< /FontFile2 3 0 R >>"),
-        pdf_object(3, flate_stream(font_program(glyph))),
+        pdf_object(3, flate_stream(font_program(glyph, head_padding))),
         pdf_object(4, b"<< /BaseFont /GHIJKL+Title /FontDescriptor 5 0 R >>"),
         pdf_object(5, b"<< /FontFile2 6 0 R >>"),
         pdf_object(6, flate_stream(font_program(b"same"))),
@@ -96,6 +98,19 @@ class LocalVerifiers(unittest.TestCase):
         self.assertLess(output.index("ABCDEF+Body"), output.index("GHIJKL+Title"))
         self.assertIn("identical font set AND order across all inputs: True", output)
 
+    def test_structure_keeps_pdfs_with_the_same_basename(self):
+        first = Path("draft") / "bitcoin.pdf"
+        second = Path("canonical") / "bitcoin.pdf"
+        for path, glyph, font in [(first, b"test", b"Title"), (second, b"tent", b"Other")]:
+            (self.root / path).parent.mkdir()
+            (self.root / path).write_bytes(font_pdf(glyph).replace(b"GHIJKL+Title", b"GHIJKL+" + font))
+
+        output = self.run_script("pdf_structure.py", first, second)
+        self.assertIn(str(first), output)
+        self.assertIn(str(second), output)
+        self.assertRegex(output, r"(?m)^\s*version\s+%PDF-1\.5\s+%PDF-1\.5$")
+        self.assertIn("identical font set AND order across all inputs: False", output)
+
     def test_font_comparison_reports_a_change_in_the_glyph_table(self):
         first = self.root / "first.pdf"
         second = self.root / "second.pdf"
@@ -104,6 +119,56 @@ class LocalVerifiers(unittest.TestCase):
         output = self.run_script("pdf_fonts.py", first, second)
         self.assertIn("byte-identical font programs: 1/2", output)
         self.assertRegex(output, r"glyf\s+len=4\s+differing: 1")
+        self.assertRegex(output, r"head\s+len=54\s+differing: 0")
+
+    def test_font_comparison_keeps_pdfs_with_the_same_basename(self):
+        first = Path("draft") / "bitcoin.pdf"
+        second = Path("canonical") / "bitcoin.pdf"
+        for path, glyph in [(first, b"test"), (second, b"tent")]:
+            (self.root / path).parent.mkdir()
+            (self.root / path).write_bytes(font_pdf(glyph))
+
+        output = self.run_script("pdf_fonts.py", first, second)
+        self.assertIn(str(first), output)
+        self.assertIn(str(second), output)
+        self.assertIn("byte-identical font programs: 1/2", output)
+        self.assertIn("ABCDEF+Body ([1] bitcoin.pdf vs [2] bitcoin.pdf): 104 vs 104 bytes, 1 differing", output)
+
+    def test_font_comparison_reports_every_differing_pair(self):
+        samples = ["first.pdf", "second.pdf", "third.pdf", "fourth.pdf"]
+        for name, glyph in zip(samples, [b"test", b"test", b"tent", b"west"]):
+            (self.root / name).write_bytes(font_pdf(glyph))
+
+        for count, expected in [
+            (3, [("first", "third", 1), ("second", "third", 1)]),
+            (4, [("first", "third", 1), ("first", "fourth", 1), ("second", "third", 1),
+                 ("second", "fourth", 1), ("third", "fourth", 2)]),
+        ]:
+            with self.subTest(count=count):
+                output = self.run_script("pdf_fonts.py", *samples[:count])
+                self.assertIn("byte-identical font programs: 1/2", output)
+                self.assertEqual(output.count("ABCDEF+Body ("), len(expected))
+                for left, right, differences in expected:
+                    self.assertRegex(
+                        output,
+                        rf"ABCDEF\+Body \({left}\.pdf vs {right}\.pdf\): 104 vs 104 bytes, {differences} differing\n"
+                        rf"\s*glyf\s+len=4\s+differing: {differences}",
+                    )
+
+    def test_font_comparison_reports_pairs_when_another_pdf_lacks_the_font(self):
+        (self.root / "first.pdf").write_bytes(font_pdf(b"test"))
+        (self.root / "second.pdf").write_bytes(font_pdf(b"test").replace(b"ABCDEF+Body", b"ABCDEF+Other"))
+        (self.root / "third.pdf").write_bytes(font_pdf(b"tent"))
+
+        output = self.run_script("pdf_fonts.py", "first.pdf", "second.pdf", "third.pdf")
+        self.assertIn("ABCDEF+Body (first.pdf vs third.pdf): 104 vs 104 bytes, 1 differing", output)
+
+    def test_font_comparison_counts_table_differences_at_each_fonts_offsets(self):
+        (self.root / "first.pdf").write_bytes(font_pdf(b"test"))
+        (self.root / "second.pdf").write_bytes(font_pdf(b"test!", head_padding=4))
+
+        output = self.run_script("pdf_fonts.py", "first.pdf", "second.pdf")
+        self.assertRegex(output, r"glyf\s+len=4/5\s+differing: 1")
         self.assertRegex(output, r"head\s+len=54\s+differing: 0")
 
     def test_basic_text_uses_each_fonts_own_map(self):

@@ -14,6 +14,7 @@ carry the same source-font creation timestamp of 1990-08-06.
 Usage:  python pdf_fonts.py a.pdf b.pdf [...]
 """
 import hashlib, os, re, struct, sys, zlib, datetime
+from itertools import combinations, zip_longest
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -47,22 +48,59 @@ def tables(prog):
         o = 12 + i * 16
         tag = prog[o:o + 4].decode("latin-1")
         _, off, ln = struct.unpack(">III", prog[o + 4:o + 16])
-        t[tag] = (off, ln)
+        t[tag] = prog[off:off + ln]
     return t
+
+
+def differing_bytes(left, right):
+    return sum(a != b for a, b in zip_longest(left, right))
+
+
+def report_differences(font, inputs):
+    if len({program for _, program in inputs}) < 2:
+        return
+
+    details = [(label, program, tables(program)) for label, program in inputs]
+    for (left, a, a_tables), (right, b, b_tables) in combinations(details, 2):
+        if a == b:
+            continue
+        print(f"\n  {font} ({left} vs {right}): {len(a)} vs {len(b)} bytes, {differing_bytes(a, b)} differing")
+        for tag in sorted(a_tables.keys() | b_tables.keys()):
+            a_table = a_tables.get(tag, b"")
+            b_table = b_tables.get(tag, b"")
+            length = str(len(a_table)) if len(a_table) == len(b_table) else f"{len(a_table)}/{len(b_table)}"
+            print(f"     {tag:6s} len={length:<7} differing: {differing_bytes(a_table, b_table)}")
+
+    epoch = datetime.datetime(1904, 1, 1)
+    for label, _, font_tables in details:
+        head = font_tables.get("head", b"")
+        if len(head) >= 36:
+            created, modified = struct.unpack_from(">qq", head, 20)
+            print(
+                f"     head created={epoch + datetime.timedelta(seconds=created)}"
+                f"  modified={epoch + datetime.timedelta(seconds=modified)}  ({label})"
+            )
 
 
 paths = sys.argv[1:]
 if len(paths) < 2:
     print(__doc__); sys.exit(2)
-sets = {os.path.basename(p): font_programs(p) for p in paths}
-names = sorted(set().union(*[set(v) for v in sets.values()]))
-print(f"  {'font':34s} " + "".join(f"{n[:20]:>22s}" for n in sets))
-print("  " + "-" * (34 + 22 * len(sets)))
+font_sets = [font_programs(path) for path in paths]
+labels = [os.path.basename(path) for path in paths]
+if len({label[:20] for label in labels}) < len(labels):
+    labels = [f"[{index}] {label}" for index, label in enumerate(labels, 1)]
+    for label, path in zip(labels, paths):
+        print(f"  {label}: {path}")
+    print()
+
+names = sorted(set().union(*font_sets))
+print(f"  {'font':34s} " + "".join(f"{label[:20]:>22s}" for label in labels))
+print("  " + "-" * (34 + 22 * len(font_sets)))
 ident = 0
 for f in names:
     row = ""
     progs = []
-    for s in sets.values():
+    for s in font_sets:
         p = s.get(f)
         progs.append(p)
         row += f"{(str(len(p)) + ' ' + hashlib.sha256(p).hexdigest()[:8]) if p else '—':>22s}"
@@ -71,20 +109,6 @@ for f in names:
     print(f"  {f[:34]:34s} {row}  {'IDENTICAL' if same else 'differ'}")
 print(f"\n  byte-identical font programs: {ident}/{len(names)}")
 
-# for any font that differs, show WHERE -- machinery vs glyph data
-for f in names:
-    progs = [s.get(f) for s in sets.values()]
-    if any(p is None for p in progs) or all(p == progs[0] for p in progs):
-        continue
-    a, b = progs[0], progs[1]
-    diffs = [i for i in range(min(len(a), len(b))) if a[i] != b[i]]
-    print(f"\n  {f}: {len(a)} vs {len(b)} bytes, {len(diffs)} differing")
-    for tag, (o, l) in sorted(tables(a).items()):
-        n = sum(1 for d in diffs if o <= d < o + l)
-        print(f"     {tag:6s} len={l:<7} differing: {n}")
-    o, l = tables(a).get("head", (0, 0))
-    if l:
-        ep = datetime.datetime(1904, 1, 1)
-        for lbl, blob in zip(sets, progs):
-            c, mo = struct.unpack(">qq", blob[o + 20:o + 36])
-            print(f"     head created={ep+datetime.timedelta(seconds=c)}  modified={ep+datetime.timedelta(seconds=mo)}  ({lbl})")
+for name in names:
+    inputs = [(label, fonts[name]) for label, fonts in zip(labels, font_sets) if name in fonts]
+    report_differences(name, inputs)
