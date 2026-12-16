@@ -5,12 +5,12 @@ two of them public. A project whose entire premise is machine-verifiable hashes 
 hash nobody checks. This makes that class of defect impossible to leave standing.
 
 What it does:
-  1. scans .md / .html for 64-hex strings
+  1. scans .md / .html / .txt for 64-digit hex strings in any letter case
   2. for each, looks for a local file whose sha256 matches -> CONFIRMED
   3. for hashes with no matching local artifact, reports them as UNVERIFIED-HERE so they can be
      eyeballed rather than silently trusted
-  4. flags NEAR-MISSES: a published hash sharing a long prefix with a real artifact's hash is
-     almost certainly a typo or a stale paste, which is exactly the failure that occurred
+  4. flags NEAR-MISSES: a published hash differing from a real artifact's hash by one digit or
+     sharing a long prefix after leading zeros may be a typo or a stale paste
 
 Usage:  python audit_published_hashes.py <doc-dir> [<doc-dir> ...] --artifacts <dir> [<dir> ...]
 Exit code 1 if any near-miss is found.
@@ -28,7 +28,7 @@ import hashlib, os, re, sys
 
 sys.stdout.reconfigure(encoding="utf-8")
 
-HEX64 = re.compile(r"\b([0-9a-f]{64})\b")
+HEX64 = re.compile(r"\b([0-9a-fA-F]{64})\b")
 DOCEXT = (".md", ".html", ".txt")
 # Directories never walked. Only the generic ones are named here; anything specific to one
 # machine belongs in the environment, because a skip list is also a description of the tree it
@@ -75,7 +75,9 @@ print(f"  hashed {len(real):,} distinct artifacts")
 published = {}
 for p in walk(doc_dirs, DOCEXT):
     try:
-        for h in set(HEX64.findall(open(p, encoding="utf-8", errors="replace").read())):
+        with open(p, encoding="utf-8", errors="replace") as document:
+            hashes = {h.lower() for h in HEX64.findall(document.read())}
+        for h in hashes:
             published.setdefault(h, []).append(p)
     except Exception:
         pass
@@ -86,26 +88,32 @@ unknown = [h for h in published if h not in real]
 print(f"  CONFIRMED against a local artifact : {len(confirmed)}")
 print(f"  no local artifact to check against : {len(unknown)}")
 
-# --- near-misses: shares a long prefix with a real hash but is not equal ---------------------------
+# --- near-misses: one changed digit or a long shared prefix -------------------------------------
 near = []
 for h in unknown:
     for r in real:
-        p = os.path.commonprefix([h, r])
+        prefix = os.path.commonprefix([h, r])
         # Leading zeros are proof-of-work, not resemblance: a block or ground txid and a ground-hashed
         # file share them by construction. Count only what is shared after the zeros.
-        n = len(p.lstrip("0"))
-        if n >= 8:
-            near.append((n, h, r, published[h], real[r]))
+        shared = len(prefix.lstrip("0"))
+        position = len(prefix) + 1
+        # The prefix ends at the first differing digit; compare everything after it.
+        single_digit = h[position:] == r[position:]
+        if shared >= 8 or single_digit:
+            near.append((shared, h, r, position if single_digit else None))
 near.sort(reverse=True)
 
 if near:
     print(f"\n  *** {len(near)} NEAR-MISS(ES) -- a published hash that ALMOST matches a real artifact.")
     print("      This is what a typo or a stale paste looks like. Check each one.\n")
-    for n, h, r, docs, arts in near:
-        print(f"      shared prefix {n} chars")
+    for shared, h, r, position in near:
+        if shared >= 8:
+            print(f"      shared prefix {shared} chars")
+        if position is not None:
+            print(f"      one hex digit differs at position {position}")
         print(f"        published : {h}")
-        print(f"        actual    : {r}   <- {os.path.basename(arts[0])}")
-        for d in docs:
+        print(f"        actual    : {r}   <- {os.path.basename(real[r][0])}")
+        for d in published[h]:
             print(f"        in        : {d}")
         print()
 else:

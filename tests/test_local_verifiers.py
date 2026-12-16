@@ -213,6 +213,50 @@ class LocalVerifiers(unittest.TestCase):
         self.assertRegex(log, r"no local artifact to check against\s+: 1")
         self.assertIn("no near-misses", log)
 
+    def test_hash_audit_confirms_sha256_independent_of_case(self):
+        docs, artifacts, digest = self.audit_fixture()
+        uppercase = digest.upper()
+        mixed = digest[:32].upper() + digest[32:]
+        for spelling, hashes in [
+            ("uppercase", uppercase),
+            ("mixed", mixed),
+            ("all spellings", f"{digest}\n{uppercase}\n{mixed}"),
+        ]:
+            with self.subTest(spelling=spelling):
+                (docs / "hashes.md").write_text(hashes, encoding="utf-8")
+                log = self.run_script("audit_published_hashes.py", docs, "--artifacts", artifacts)
+                self.assertIn("1 distinct 64-hex strings", log)
+                self.assertRegex(log, r"CONFIRMED against a local artifact\s+: 1")
+                self.assertIn("no near-misses", log)
+
+    def test_hash_audit_flags_single_digit_typos_at_any_position(self):
+        docs, artifacts, digest = self.audit_fixture()
+        for index in (0, 7, 32, 63):
+            replacement = "1" if digest[index] == "0" else "0"
+            typo = digest[:index] + replacement + digest[index + 1:]
+            for spelling, displayed in [
+                ("lowercase", typo),
+                ("uppercase", typo.upper()),
+                ("mixed", typo[:32].upper() + typo[32:]),
+            ]:
+                with self.subTest(index=index, spelling=spelling):
+                    (docs / "hashes.md").write_text(displayed, encoding="utf-8")
+                    log = self.run_script(
+                        "audit_published_hashes.py", docs, "--artifacts", artifacts, exit_code=1,
+                    )
+                    self.assertIn("1 NEAR-MISS(ES)", log)
+                    self.assertIn(f"one hex digit differs at position {index + 1}", log)
+                    self.assertIn(typo, log)
+                    self.assertIn(digest, log)
+
+    def test_hash_audit_leaves_two_early_differences_unverified(self):
+        docs, artifacts, digest = self.audit_fixture()
+        typo = "".join("1" if digit == "0" else "0" for digit in digest[:2]) + digest[2:]
+        (docs / "hashes.md").write_text(typo.upper(), encoding="utf-8")
+        log = self.run_script("audit_published_hashes.py", docs, "--artifacts", artifacts)
+        self.assertRegex(log, r"no local artifact to check against\s+: 1")
+        self.assertIn("no near-misses", log)
+
     def test_hash_audit_rejects_invalid_directories(self):
         docs, artifacts, _ = self.audit_fixture()
         missing = self.root / "missing"
@@ -233,13 +277,14 @@ class LocalVerifiers(unittest.TestCase):
         log = self.run_script("audit_published_hashes.py", self.root, "--artifacts", exit_code=2)
         self.assertIn("Usage:", log)
 
-    def test_hash_audit_fails_on_a_near_miss(self):
+    def test_hash_audit_fails_on_a_long_prefix_near_miss(self):
         docs, artifacts, digest = self.audit_fixture()
-        typo = digest[:-1] + ("0" if digest[-1] != "0" else "1")
+        typo = digest[:-2] + "".join("1" if digit == "0" else "0" for digit in digest[-2:])
         (docs / "hashes.html").write_text(f"<code>{typo}</code>", encoding="utf-8")
         log = self.run_script(
             "audit_published_hashes.py", docs, "--artifacts", artifacts, exit_code=1,
         )
         self.assertIn("1 NEAR-MISS(ES)", log)
+        self.assertIn("shared prefix", log)
         self.assertIn(typo, log)
         self.assertIn(digest, log)
