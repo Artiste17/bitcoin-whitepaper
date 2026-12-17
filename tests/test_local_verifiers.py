@@ -196,6 +196,20 @@ class LocalVerifiers(unittest.TestCase):
         self.assertEqual(output.read_text(encoding="utf-8"), "AB\u03a9fi\U0001f600")
         self.assertIn("'AB': 1 hits", log)
 
+    def test_deep_text_does_not_reuse_the_map_of_the_previous_font(self):
+        sample = self.root / "font-switch.pdf"
+        output = self.root / "font-switch.txt"
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type1 /ToUnicode 4 0 R >>"),
+            pdf_object(2, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+            pdf_object(3, b"<< /Font << /F1 1 0 R /F2 2 0 R >> >>"),
+            pdf_object(4, flate_stream(b"1 beginbfchar\n<41> <0058>\nendbfchar")),
+            pdf_object(5, flate_stream(b"BT /F1 12 Tf <41> Tj /F2 12 Tf (A) Tj /F1 12 Tf <41> Tj ET")),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text_deep.py", sample, "--out", output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "XAX")
+
     def audit_fixture(self):
         docs = self.root / "docs"
         artifacts = self.root / "artifacts"

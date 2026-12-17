@@ -191,7 +191,7 @@ def extract(path):
         for m in re.finditer(TOKENS, blob):
             tok = m.group(0)
             if tok.endswith(b"Tf"):
-                cur = resmap.get(m.group(1), cur)
+                cur = resmap.get(m.group(1))
             elif tok.startswith(b"("):
                 chunks.append(decode(unescape(tok[1:-1]), cmaps.get(cur, {}), wide.get(cur)))
             elif tok.startswith(b"<"):
