@@ -210,6 +210,18 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text_deep.py", sample, "--out", output)
         self.assertEqual(output.read_text(encoding="utf-8"), "XAX")
 
+    def test_deep_text_drops_control_codes_from_unmapped_fonts(self):
+        sample = self.root / "control-codes.pdf"
+        output = self.root / "control-codes.txt"
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+            pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+            pdf_object(3, flate_stream(b"BT /F1 12 Tf <41004209431F447F45> Tj (\\000F\\351) Tj ET")),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text_deep.py", sample, "--out", output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "AB\tCDEF\u00e9")
+
     def audit_fixture(self):
         docs = self.root / "docs"
         artifacts = self.root / "artifacts"
@@ -302,3 +314,31 @@ class LocalVerifiers(unittest.TestCase):
         self.assertIn("shared prefix", log)
         self.assertIn(typo, log)
         self.assertIn(digest, log)
+
+    def test_hash_audit_does_not_count_shared_leading_zeros(self):
+        docs, artifacts, _ = self.audit_fixture()
+        # A file whose sha256 starts with zeros, as a ground-hashed file does. Found by counting.
+        counter = 0
+        while True:
+            fixture = f"leading-zero fixture {counter}\n".encode()
+            digest = hashlib.sha256(fixture).hexdigest()
+            if digest[:4] == "0000" and digest[4] != "0":
+                break
+            counter += 1
+        (artifacts / "zeros.bin").write_bytes(fixture)
+
+        def differs_after(keep):
+            return digest[:keep] + "".join("1" if digit == "0" else "0" for digit in digest[keep:])
+
+        # Four zeros and four more digits in common: only four count, so this is no near-miss.
+        (docs / "hashes.md").write_text(differs_after(8), encoding="utf-8")
+        log = self.run_script("audit_published_hashes.py", docs, "--artifacts", artifacts)
+        self.assertIn("no near-misses", log)
+
+        # Four zeros and eight more digits in common: eight count, so this is a near-miss.
+        (docs / "hashes.md").write_text(differs_after(12), encoding="utf-8")
+        log = self.run_script(
+            "audit_published_hashes.py", docs, "--artifacts", artifacts, exit_code=1,
+        )
+        self.assertIn("1 NEAR-MISS(ES)", log)
+        self.assertIn("shared prefix 8 chars", log)

@@ -147,7 +147,9 @@ def unescape(s):
 
 def decode(raw, cmap, two_byte):
     if not cmap:
-        return raw.decode("latin-1", "replace")
+        # No ToUnicode map: keep the raw bytes as Latin-1, except control codes other than tab and
+        # line breaks. Those are glyph codes, not text: a TeX symbol font's minus sign is byte 0.
+        return "".join(chr(b) for b in raw if (b >= 32 and b != 127) or b in (9, 10, 13))
     if two_byte:
         return "".join(cmap.get(int.from_bytes(raw[i:i + 2], "big"), "")
                        for i in range(0, len(raw) - 1, 2))
