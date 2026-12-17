@@ -222,6 +222,22 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text_deep.py", sample, "--out", output)
         self.assertEqual(output.read_text(encoding="utf-8"), "AB\tCDEF\u00e9")
 
+    def test_deep_text_keeps_line_breaks_from_t_star(self):
+        sample = self.root / "lines.pdf"
+        output = self.root / "lines.txt"
+        content = (
+            b"/T* BMC\nBT /F1 12 Tf 14 TL (one) Tj T* (two) Tj "
+            b"T*\n(three) Tj T*(four) Tj ET\nEMC"
+        )
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"),
+            pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+            pdf_object(3, flate_stream(content)),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text_deep.py", sample, "--out", output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "one\ntwo\nthree\nfour")
+
     def audit_fixture(self):
         docs = self.root / "docs"
         artifacts = self.root / "artifacts"

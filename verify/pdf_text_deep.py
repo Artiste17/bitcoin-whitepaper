@@ -159,7 +159,9 @@ def decode(raw, cmap, two_byte):
 TOKENS = (rb"/(\w+)\s+[\d.-]+\s+Tf"
           rb"|\((?:[^()\\]|\\.)*\)"
           rb"|<([0-9A-Fa-f\s]+)>"
-          rb"|\bTd\b|\bTD\b|\bT\*\b")
+          rb"|\bTd\b|\bTD\b"
+          # T* ends in punctuation. Match PDF token boundaries and leave names such as /T* alone.
+          rb"|(?<![^\x00\t\n\f\r ()<>\[\]{}])T\*(?=$|[\x00\t\n\f\r ()<>\[\]{}/%])")
 
 
 def extract(path):
