@@ -36,7 +36,11 @@ CAVEATS:
 
 Usage:  python wayback_orig_headers.py <timestamp> <original-url> [<timestamp> <url> ...]
         python wayback_orig_headers.py --whitepaper      # check the known set; exits 1 if it cannot be reproduced
+
+A failed custom request also exits with 1 after reporting the other captures.
+Invalid arguments exit with 2.
 """
+import argparse
 import sys
 import urllib.request
 from datetime import datetime, timezone
@@ -52,8 +56,15 @@ KNOWN = [
     ("20131008120148", "http://ufpr.dl.sourceforge.net:80/project/bitcoin/Design%20Paper/bitcoin.pdf/bitcoin.pdf"),
 ]
 
-args = sys.argv[1:]
-pairs = KNOWN if (not args or args[0] == "--whitepaper") else list(zip(args[0::2], args[1::2]))
+parser = argparse.ArgumentParser(description="Read original HTTP headers from Wayback Machine captures.")
+parser.add_argument("--whitepaper", action="store_true", help="check the known whitepaper captures (default)")
+parser.add_argument("captures", nargs="*", metavar="CAPTURE", help="timestamp and original URL for each capture")
+args = parser.parse_args()
+if args.whitepaper and args.captures:
+    parser.error("--whitepaper cannot be combined with custom captures")
+if len(args.captures) % 2:
+    parser.error("provide a timestamp and URL for every capture")
+pairs = list(zip(args.captures[0::2], args.captures[1::2])) if args.captures else KNOWN
 
 print(f"  {'capture':16s} {'orig Last-Modified':34s} {'length':>10s}  url")
 print("  " + "-" * 108)
@@ -86,3 +97,6 @@ if pairs is KNOWN:
   The PDF's own /CreationDate is D:20090324113315-06'00' = 2009-03-24 17:33:15 UTC.
   The original Last-Modified headers report 17:33:15 UTC for bitcoin.org and
   17:50:18 UTC for all three SourceForge mirrors on the same day.""")
+elif len(observed_dates) != len(pairs):
+    print("\n  Wayback did not return headers for every requested capture.")
+    raise SystemExit(1)
