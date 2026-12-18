@@ -50,5 +50,6 @@ for month, n in ((r[0][:7], r[1]) for r in rows):
 dec = next((r[1] for r in rows if r[0][:7] == "2008-12"), None)
 if dec is not None:
     print(f"\n  December 2008: {dec}")
-    print("  In that month the project held one file -- the whitepaper. The software came 8 Jan 2009.")
+    if PROJECT == "bitcoin":
+        print("  In that month the project held one file -- the whitepaper. The software came 8 Jan 2009.")
     print("  This is a project total, not a per-file figure; see the module docstring for limits.")

@@ -168,6 +168,20 @@ class NetworkVerifiers(unittest.TestCase):
         self.assertRegex(log, r"2008-11\s+0")
         self.assertIn("December 2008: 7", log)
 
+    def test_sourceforge_keeps_bitcoin_notes_out_of_other_projects(self):
+        fixture = {"total": 7, "downloads": [["2008-12-01", 7]]}
+        for project in ("bitcoin", "other-project"):
+            with self.subTest(project=project):
+                code, log = self.run_json(
+                    "sourceforge_download_stats.py", fixture,
+                    f"https://sourceforge.net/projects/{project}/files/stats/json"
+                    "?start_date=2008-11-09&end_date=2010-06-30",
+                    project,
+                )
+                self.assertIsNone(code)
+                self.assertIn("December 2008: 7", log)
+                self.assertEqual("the whitepaper" in log, project == "bitcoin")
+
     def test_wayback_reads_origin_headers_using_head_on_the_raw_capture(self):
         origin = "https://example.test/fixture.pdf"
         timestamp = "20200101000000"
