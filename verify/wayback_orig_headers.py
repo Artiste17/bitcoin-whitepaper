@@ -1,16 +1,13 @@
 """Recover the ORIGINAL server's response headers from an Internet Archive capture.
 
-This is the highest-value trick in this whole toolkit and it is almost unknown.
-
 When the Wayback Machine replays a capture with the `id_` modifier, it prefixes the *original*
 HTTP response headers with `X-Archive-Orig-`. Among them is **Last-Modified** — which, for a static
 file, is the mtime on the serving host's filesystem.
 
-That is a **server-authored date**. Not the author's, not the archive's: written by the web server
-that held the file. It is exactly the evidence class this project grades highest below proof-of-work,
-and it can be recovered from any capture without downloading the file.
+That is the serving host's record of the file's time, not the archive's. It can be recovered from
+any capture without downloading the file.
 
-APPLIED TO THE WHITEPAPER, the result is a to-the-second corroboration:
+APPLIED TO THE WHITEPAPER, the times match to the second:
 
     bitcoin.org/bitcoin.pdf, captured 2010-07-04
         X-Archive-Orig-Last-Modified: Tue, 24 Mar 2009 17:33:15 GMT
@@ -23,11 +20,13 @@ APPLIED TO THE WHITEPAPER, the result is a to-the-second corroboration:
     SourceForge mirrors (voxel, surfnet, ufpr), captured 2009-2013
         X-Archive-Orig-Last-Modified: Tue, 24 Mar 2009 17:50:18 GMT   <- 17 minutes later
 
-So the document's internal creation stamp, written by OpenOffice on the author's machine, is
-confirmed by bitcoin.org's own filesystem; and the file reached SourceForge's mirror network
-seventeen minutes after it was made. Three independent mirrors report the same mtime.
+So the document's internal creation stamp, written by OpenOffice on the author's machine, matches
+bitcoin.org's file time to the second, and three SourceForge mirrors report one later time,
+seventeen minutes on.
 
 CAVEATS:
+  - An upload that keeps file times (scp -p, rsync -t, many FTP clients) carries the uploader's
+    mtime to the server, so a server's Last-Modified can repeat the uploader's own clock.
   - Last-Modified reflects the mtime AS OF THE CAPTURE. A file re-uploaded later shows the later
     mtime; this dates the bytes that were served, not necessarily first publication.
   - Not every host sends Last-Modified, and not every capture preserves it. Dynamic pages usually
