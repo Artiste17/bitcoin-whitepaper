@@ -36,10 +36,12 @@ CAVEATS:
     page. Always use `id_` for this.
 
 Usage:  python wayback_orig_headers.py <timestamp> <original-url> [<timestamp> <url> ...]
-        python wayback_orig_headers.py --whitepaper      # the known set, as a self-test
+        python wayback_orig_headers.py --whitepaper      # check the known set; exits 1 if it cannot be reproduced
 """
 import sys
 import urllib.request
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 sys.stdout.reconfigure(encoding="utf-8")
 UA = {"User-Agent": "obl-archive/1.0 (provenance check; github.com/original-bitcoin-laboratory)"}
@@ -56,6 +58,7 @@ pairs = KNOWN if (not args or args[0] == "--whitepaper") else list(zip(args[0::2
 
 print(f"  {'capture':16s} {'orig Last-Modified':34s} {'length':>10s}  url")
 print("  " + "-" * 108)
+observed_dates = []
 for ts, url in pairs:
     req = urllib.request.Request(f"https://web.archive.org/web/{ts}id_/{url}", headers=UA)
     req.get_method = lambda: "HEAD"
@@ -65,12 +68,22 @@ for ts, url in pairs:
         print(f"  {ts:16s} {str(e)[:34]:34s} {'—':>10s}  {url[:52]}")
         continue
     lm = h.get("X-Archive-Orig-Last-Modified", "—")
+    observed_dates.append(lm)
     cl = h.get("X-Archive-Orig-Content-Length", "—")
     print(f"  {ts:16s} {lm:34s} {cl:>10s}  {url[:52]}")
 
 if pairs is KNOWN:
+    pdf_date = datetime(2009, 3, 24, 17, 33, 15, tzinfo=timezone.utc)
+    mirror_date = datetime(2009, 3, 24, 17, 50, 18, tzinfo=timezone.utc)
+    try:
+        dates = [parsedate_to_datetime(value) for value in observed_dates]
+    except (TypeError, ValueError):
+        dates = []
+    if dates != [pdf_date, mirror_date, mirror_date, mirror_date]:
+        print("\n  Wayback headers did not reproduce all four expected original Last-Modified dates.")
+        raise SystemExit(1)
+
     print("""
   The PDF's own /CreationDate is D:20090324113315-06'00' = 2009-03-24 17:33:15 UTC.
-  bitcoin.org's filesystem reports the same instant to the second; the SourceForge
-  mirrors report 17 minutes later. The document's self-claimed creation time is
-  therefore corroborated by a server the author did not run.""")
+  The original Last-Modified headers report 17:33:15 UTC for bitcoin.org and
+  17:50:18 UTC for all three SourceForge mirrors on the same day.""")
