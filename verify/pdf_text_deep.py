@@ -107,12 +107,16 @@ def parse_cmap(txt):
         for lo, hi, dst in re.findall(
                 rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", blk):
             lo_i, hi_i = int(lo, 16), int(hi, 16)
-            base = int(dst, 16) if dst else 0
-            for i in range(min(hi_i - lo_i + 1, 65536)):
-                try:
-                    cmap[lo_i + i] = chr(base + i)
-                except ValueError:
-                    pass
+            if not dst:
+                continue
+            if len(dst) % 2:
+                dst += b"0"
+            prefix, last_byte = dst[:-2], int(dst[-2:], 16)
+            # ToUnicode ranges increment only the final byte of the UTF-16BE string.
+            count = min(hi_i - lo_i + 1, 256 - last_byte)
+            for offset in range(count):
+                suffix = f"{last_byte + offset:02x}".encode("ascii")
+                cmap[lo_i + offset] = utf16(prefix + suffix)
         for lo, hi, arr in re.findall(
                 rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", blk, re.S):
             lo_i = int(lo, 16)

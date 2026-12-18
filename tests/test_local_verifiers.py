@@ -238,6 +238,27 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text_deep.py", sample, "--out", output)
         self.assertEqual(output.read_text(encoding="utf-8"), "one\ntwo\nthree\nfour")
 
+    def test_deep_text_decodes_utf16_sequences_from_incrementing_ranges(self):
+        sample = self.root / "ranges.pdf"
+        output = self.root / "ranges.txt"
+        for start, tail in [(b"00FE", "\u00fe\u00ff"), (b"00FF", "\u00ff")]:
+            with self.subTest(start=start):
+                cmap = (
+                    b"3 beginbfrange\n"
+                    b"<0001> <0002> <D83DDE00>\n"
+                    b"<0003> <0004> <00660069>\n"
+                    b"<0005> <0006> <" + start + b">\nendbfrange"
+                )
+                sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+                    pdf_object(1, b"<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 4 0 R >>"),
+                    pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+                    pdf_object(3, flate_stream(b"BT /F1 12 Tf <000100020003000400050006> Tj ET")),
+                    pdf_object(4, flate_stream(cmap)),
+                ]) + b"%%EOF\n")
+
+                self.run_script("pdf_text_deep.py", sample, "--out", output)
+                self.assertEqual(output.read_text(encoding="utf-8"), "\U0001f600\U0001f601fifj" + tail)
+
     def audit_fixture(self):
         docs = self.root / "docs"
         artifacts = self.root / "artifacts"
