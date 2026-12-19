@@ -260,6 +260,25 @@ class LocalVerifiers(unittest.TestCase):
                 self.run_script("pdf_text_deep.py", sample, "--out", output)
                 self.assertEqual(output.read_text(encoding="utf-8"), "\U0001f600\U0001f601fifj" + tail)
 
+    def test_deep_text_does_not_read_array_values_as_source_codes(self):
+        sample = self.root / "array-range.pdf"
+        output = self.root / "array-range.txt"
+        cmap = (
+            b"2 beginbfrange\n"
+            b"<0001> <0003> [<0041> <0042> <0043>]\n"
+            b"<0004> <0005> <0058>\n"
+            b"endbfrange"
+        )
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type0 /Encoding /Identity-H /ToUnicode 4 0 R >>"),
+            pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+            pdf_object(3, flate_stream(b"BT /F1 12 Tf <000100020003004100040005> Tj ET")),
+            pdf_object(4, flate_stream(cmap)),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text_deep.py", sample, "--out", output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "ABCXY")
+
     def audit_fixture(self):
         docs = self.root / "docs"
         artifacts = self.root / "artifacts"

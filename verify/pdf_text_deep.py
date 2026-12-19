@@ -104,9 +104,16 @@ def parse_cmap(txt):
         for src, dst in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", blk):
             cmap[int(src, 16)] = utf16(dst)
     for blk in re.findall(rb"beginbfrange(.*?)endbfrange", txt, re.S):
-        for lo, hi, dst in re.findall(
-                rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", blk):
+        # Consume each destination array as part of its range.
+        for entry in re.finditer(
+                rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]*)>|\[(.*?)\])",
+                blk, re.S):
+            lo, hi, dst, arr = entry.groups()
             lo_i, hi_i = int(lo, 16), int(hi, 16)
+            if arr is not None:
+                for offset, value in enumerate(re.findall(rb"<([0-9A-Fa-f]*)>", arr)):
+                    cmap[lo_i + offset] = utf16(value)
+                continue
             if not dst:
                 continue
             if len(dst) % 2:
@@ -123,11 +130,6 @@ def parse_cmap(txt):
                     code[-1] = 0
                 else:
                     break
-        for lo, hi, arr in re.findall(
-                rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", blk, re.S):
-            lo_i = int(lo, 16)
-            for i, d in enumerate(re.findall(rb"<([0-9A-Fa-f]*)>", arr)):
-                cmap[lo_i + i] = utf16(d)
     return cmap
 
 
