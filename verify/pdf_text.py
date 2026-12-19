@@ -11,6 +11,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 PATH = sys.argv[1]
 d = open(PATH, "rb").read()
 
+# Keep a CR before the ending LF in the captured bytes: it can belong to the
+# compressed payload, and zlib accepts it as trailing data for a CRLF delimiter.
+STREAM = re.compile(rb"stream\r?\n(.*?)\nendstream", re.S)
+
 
 def inflate(b):
     for attempt in (b, b.strip()):
@@ -30,7 +34,7 @@ for m in re.finditer(rb"(\d+)\s+0\s+obj(.*?)endobj", d, re.S):
 for num, body in list(objs.items()):
     if b"/ObjStm" not in body:
         continue
-    sm = re.search(rb"stream\r?\n(.*?)\r?\nendstream", body, re.S)
+    sm = STREAM.search(body)
     if not sm:
         continue
     data = inflate(sm.group(1))
@@ -52,7 +56,7 @@ for num, body in list(objs.items()):
 
 def stream_of(num):
     b = objs.get(num, b"")
-    m = re.search(rb"stream\r?\n(.*?)\r?\nendstream", b, re.S)
+    m = STREAM.search(b)
     return inflate(m.group(1)) if m else None
 
 
@@ -62,8 +66,15 @@ def parse_cmap(raw):
     if not raw:
         return t
     for blk in re.findall(rb"beginbfchar(.*?)endbfchar", raw, re.S):
-        for a, b in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
-            t[int(a, 16)] = "".join(chr(int(b[i:i + 4], 16)) for i in range(0, len(b), 4))
+        for source, target in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
+            if len(target) <= 2:
+                # Preserve the fallback for malformed single-byte destinations.
+                value = chr(int(target, 16))
+            else:
+                if len(target) % 2:
+                    target += b"0"
+                value = bytes.fromhex(target.decode("ascii")).decode("utf-16-be", "replace")
+            t[int(source, 16)] = value
     for blk in re.findall(rb"beginbfrange(.*?)endbfrange", raw, re.S):
         for a, b, c in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
             lo, hi, dst = int(a, 16), int(b, 16), int(c, 16)
