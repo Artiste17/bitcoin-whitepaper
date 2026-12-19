@@ -111,12 +111,18 @@ def parse_cmap(txt):
                 continue
             if len(dst) % 2:
                 dst += b"0"
-            prefix, last_byte = dst[:-2], int(dst[-2:], 16)
-            # ToUnicode ranges increment only the final byte of the UTF-16BE string.
-            count = min(hi_i - lo_i + 1, 256 - last_byte)
-            for offset in range(count):
-                suffix = f"{last_byte + offset:02x}".encode("ascii")
-                cmap[lo_i + offset] = utf16(prefix + suffix)
+            code = bytearray(bytes.fromhex(dst.decode()))
+            # ToUnicode ranges increment only the final byte of the UTF-16BE string. Past 0xFF the
+            # result is undefined (PDF 32000-1, 9.10.3); like pdf.js, carry once into the byte before.
+            for offset in range(min(hi_i - lo_i + 1, 65536)):
+                cmap[lo_i + offset] = utf16(code.hex().encode("ascii"))
+                if code[-1] < 0xFF:
+                    code[-1] += 1
+                elif len(code) >= 2 and code[-2] < 0xFF:
+                    code[-2] += 1
+                    code[-1] = 0
+                else:
+                    break
         for lo, hi, arr in re.findall(
                 rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", blk, re.S):
             lo_i = int(lo, 16)

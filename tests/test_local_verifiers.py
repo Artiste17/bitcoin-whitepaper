@@ -241,7 +241,8 @@ class LocalVerifiers(unittest.TestCase):
     def test_deep_text_decodes_utf16_sequences_from_incrementing_ranges(self):
         sample = self.root / "ranges.pdf"
         output = self.root / "ranges.txt"
-        for start, tail in [(b"00FE", "\u00fe\u00ff"), (b"00FF", "\u00ff")]:
+        # Within a byte; past 0xFF, carried into the byte before (as pdf.js does); no carry left.
+        for start, tail in [(b"00FE", "\u00fe\u00ff"), (b"00FF", "\u00ff\u0100"), (b"FFFF", "\uffff")]:
             with self.subTest(start=start):
                 cmap = (
                     b"3 beginbfrange\n"
