@@ -74,6 +74,31 @@ class LocalVerifiers(unittest.TestCase):
         if stderr_contains is not None:
             self.assertIn(stderr_contains, result.stderr)
         return result.stdout
+    def test_basic_text_preserves_flate_stream_bytes_and_utf16_mappings(self):
+        content = b"BT /F1 12 Tf [<01020304>] TJ ET"
+        # With an LF separator, this CR is the last compressed byte.
+        self.assertEqual(zlib.compress(content)[-1:], b"\r")
+        unicode_cmap = (
+            b"4 beginbfchar\n<01> <D834DD1E>\n<02> <00660069>\n"
+            b"<03> <0041>\n<04> <E9>\nendbfchar"
+        )
+        for name, cmap, stream, expected in (
+            ("flate-cr", b"1 beginbfrange\n<01> <04> <0041>\nendbfrange", content, "ABCD"),
+            ("utf16", unicode_cmap, content + b"\n", "\U0001d11efiA\u00e9"),
+        ):
+            with self.subTest(name=name):
+                sample = self.root / f"{name}.pdf"
+                output = self.root / f"{name}.txt"
+                sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+                    pdf_object(1, b"<< /Type /Font /Subtype /Type1 /ToUnicode 3 0 R >>"),
+                    pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+                    pdf_object(3, flate_stream(cmap)),
+                    pdf_object(4, flate_stream(stream)),
+                ]) + b"%%EOF\n")
+
+                self.run_script("pdf_text.py", sample, output)
+                self.assertEqual(output.read_text(encoding="utf-8"), expected)
+
 
     def test_structure_reports_page_count_id_and_font_order(self):
         first = self.root / "first.pdf"
