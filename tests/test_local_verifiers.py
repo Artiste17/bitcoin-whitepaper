@@ -74,6 +74,7 @@ class LocalVerifiers(unittest.TestCase):
         if stderr_contains is not None:
             self.assertIn(stderr_contains, result.stderr)
         return result.stdout
+
     def test_basic_text_preserves_flate_stream_bytes_and_utf16_mappings(self):
         content = b"BT /F1 12 Tf [<01020304>] TJ ET"
         # With an LF separator, this CR is the last compressed byte.
@@ -98,7 +99,6 @@ class LocalVerifiers(unittest.TestCase):
 
                 self.run_script("pdf_text.py", sample, output)
                 self.assertEqual(output.read_text(encoding="utf-8"), expected)
-
 
     def test_structure_reports_page_count_id_and_font_order(self):
         first = self.root / "first.pdf"
