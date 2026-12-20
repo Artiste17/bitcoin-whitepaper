@@ -171,8 +171,8 @@ the re-save           188,867   <b>f5aa8f4b…</b>   D:20081003134958-07'00'  <b
 the genuine draft     <b>183,697</b>   <b>427c63b3…</b>   D:20081003134958-07'00'  (none)</pre>
     <p class="sm">Three independent tells: an added <span class="mono">/ModDate</span> at a
       +10:00 offset; a size <b>closer to the canonical's 184,292</b> than the real draft's, so a
-      size check can pass it; and the structural giveaway — a PDF writer sets the two halves of
-      <span class="mono">/ID</span> equal on first save and not on any later save. <b>They are equal in the
+      size check can pass it; and the structural giveaway — PDF 32000-1 &sect;14.4 has a writer set the two halves of
+      <span class="mono">/ID</span> equal when it first writes a file, and an update changes the second half. <b>They are equal in the
       genuine draft and unequal in the re-save.</b> Its text is the October text (no fee paragraph),
       so only the file differs — but <b>anyone publishing its hash as “the 3 October 2008 whitepaper”
       is publishing the fingerprint of a 2024 file</b>.</p>
@@ -258,7 +258,7 @@ PDF version              %PDF-1.4    %PDF-1.4
 linearized                     no          no
 /ObjStm  (PDF 1.5+)             0           0
 /XRef    (PDF 1.5+)             0           0
-/ID[0] == /ID[1]     not re-saved    not re-saved
+/ID[0] == /ID[1]              yes         yes
 embedded subset fonts           7           7
 pages                           9           <b>8</b></pre>
 
