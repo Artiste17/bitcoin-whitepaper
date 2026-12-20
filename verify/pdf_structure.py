@@ -1,10 +1,9 @@
 """Structural fingerprint of a PDF -- toolchain and document lineage, not content.
 
-Content tells you what a file says; structure tells you what MADE it. For the whitepaper versions
-this is the strongest single discriminator, because it cannot be produced by editing a file:
+These fields record structural observations used in the whitepaper comparisons:
 
   PDF version / linearization / /ObjStm / /XRef   -> era and generation of the producing tool
-  /ID[0] == /ID[1]                                -> never re-saved since creation
+  /ID[0] == /ID[1]                                -> equality of the last hex file ID pair found
   embedded font subset prefixes, IN ORDER         -> same application, same font environment,
                                                      same document lineage
 
@@ -21,7 +20,12 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 def probe(path):
     d = open(path, "rb").read()
-    ids = re.findall(rb"/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", d)
+    ids = re.findall(rb"/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\]", d)
+    id_equality = "absent"
+    if ids:
+        # Incremental updates leave the older trailer in the file.
+        original_id, current_id = ids[-1]
+        id_equality = "yes" if original_id.lower() == current_id.lower() else "no"
     cd = re.search(rb"/CreationDate\s*\(([^)]*)\)", d)
     return {
         "bytes": len(d),
@@ -29,8 +33,7 @@ def probe(path):
         "linearized": "yes" if b"/Linearized" in d[:2048] else "no",
         "ObjStm (PDF1.5+)": len(re.findall(rb"/ObjStm", d)),
         "XRef stm (1.5+)": len(re.findall(rb"/XRef", d)),
-        "ID[0]==ID[1]": ("yes -- never re-saved" if ids and ids[0][0] == ids[0][1]
-                         else ("no -- re-saved" if ids else "absent")),
+        "ID[0]==ID[1]": id_equality,
         "XMP": "yes" if (b"<?xpacket" in d or b"Adobe XMP" in d) else "no",
         "objects": len(re.findall(rb"\n\d+ 0 obj", d)),
         "pages": len(re.findall(rb"/Type\s*/Page[^s]", d)),

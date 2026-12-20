@@ -116,12 +116,25 @@ class LocalVerifiers(unittest.TestCase):
         output = self.run_script("pdf_structure.py", first, second)
         self.assertRegex(output, r"(?m)^\s*version\s+%PDF-1\.5\s+%PDF-1\.5$")
         self.assertRegex(output, r"(?m)^\s*pages\s+1\s+1$")
-        self.assertIn("yes -- never re-saved", output)
-        self.assertIn("no -- re-saved", output)
-        # Column order: the first file kept its /ID pair, the second did not.
-        self.assertRegex(output, r"yes -- never re-saved\s+no -- re-saved")
+        # The first column has matching IDs and the second has different IDs.
+        self.assertRegex(output, r"(?m)^\s*ID\[0\]==ID\[1\][ \t]+yes[ \t]+no$")
         self.assertLess(output.index("ABCDEF+Body"), output.index("GHIJKL+Title"))
         self.assertIn("identical font set AND order across all inputs: True", output)
+
+    def test_structure_reports_the_latest_file_id_pair(self):
+        prefix = b"%PDF-1.5\n"
+        initial = prefix + b"trailer << /ID [<abcd><abcd>] >>\n%%EOF\n"
+        files = {
+            "initial.pdf": initial,
+            "updated.pdf": initial + b"trailer << /Prev 9 /ID [<abcd><abce>] >>\n%%EOF\n",
+            "hex-case.pdf": prefix + b"trailer << /ID [<abcd><ABCD>] >>\n%%EOF\n",
+            "no-id.pdf": prefix + b"trailer << /Size 1 >>\n%%EOF\n",
+        }
+        for name, data in files.items():
+            (self.root / name).write_bytes(data)
+
+        output = self.run_script("pdf_structure.py", *files)
+        self.assertRegex(output, r"(?m)^\s*ID\[0\]==ID\[1\][ \t]+yes[ \t]+no[ \t]+yes[ \t]+absent$")
 
     def test_structure_keeps_pdfs_with_the_same_basename(self):
         first = Path("draft") / "bitcoin.pdf"
