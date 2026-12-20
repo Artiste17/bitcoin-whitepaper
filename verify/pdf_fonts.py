@@ -33,7 +33,15 @@ def font_programs(path):
         om = re.search(rb"(?<![0-9])" + ff.group(1) + rb"\s+0\s+obj(.{0,200}?)stream\r?\n", d, re.S)
         if not om:
             continue
-        raw = d[om.end():d.find(b"endstream", om.end())]
+        start = om.end()
+        # A direct /Length excludes the optional line ending before endstream.
+        length = re.search(rb"/Length\s+(\d+)\b(?!\s+\d+\s+R\b)", om.group(1))
+        end = start + int(length.group(1)) if length else -1
+        if end == -1 or not d.startswith((b"endstream", b"\nendstream", b"\r\nendstream", b"\rendstream"), end):
+            end = d.find(b"endstream", start)
+        if end == -1:
+            continue
+        raw = d[start:end]
         try:
             out[name] = zlib.decompress(raw)
         except Exception:
