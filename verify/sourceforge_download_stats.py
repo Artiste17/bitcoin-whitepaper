@@ -20,7 +20,7 @@ WHAT THIS DOES NOT SAY:
     period. The inference to "the whitepaper" rests on the chronology above, not on the API.
   - Whether an uploader's own fetch is counted is not documented.
   - SourceForge does not publish what it counts as a download, or how bots were filtered in 2008.
-  - The API chooses daily, weekly, or monthly buckets based on the date range.
+  - The API chooses daily, weekly, or monthly buckets based on the query.
 
 Usage:  python sourceforge_download_stats.py [project] [start] [end]
 """
