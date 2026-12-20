@@ -19,6 +19,20 @@ from itertools import combinations, zip_longest
 sys.stdout.reconfigure(encoding="utf-8")
 
 
+def font_stream_length(data, header):
+    """Read a direct length or find the referenced integer object."""
+    length = re.search(rb"/Length\s+(\d+)\b(?:\s+(\d+)\s+R\b)?", header)
+    if not length:
+        return None
+    number, generation = length.groups()
+    if generation is None:
+        return int(number)
+    integer = re.search(
+        rb"(?<!\S)" + number + rb"\s+" + generation + rb"\s+obj\s+(\d+)\s+endobj\b", data,
+    )
+    return int(integer.group(1)) if integer else None
+
+
 def font_programs(path):
     d = open(path, "rb").read()
     out = {}
@@ -34,9 +48,9 @@ def font_programs(path):
         if not om:
             continue
         start = om.end()
-        # A direct /Length excludes the optional line ending before endstream.
-        length = re.search(rb"/Length\s+(\d+)\b(?!\s+\d+\s+R\b)", om.group(1))
-        end = start + int(length.group(1)) if length else -1
+        # /Length excludes the optional line ending before endstream.
+        length = font_stream_length(d, om.group(1))
+        end = start + length if length is not None else -1
         if end == -1 or not d.startswith((b"endstream", b"\nendstream", b"\r\nendstream", b"\rendstream"), end):
             end = d.find(b"endstream", start)
         if end == -1:

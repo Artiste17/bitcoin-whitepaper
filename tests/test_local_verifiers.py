@@ -163,19 +163,22 @@ class LocalVerifiers(unittest.TestCase):
         program = font_program(b"test")
         length = str(len(program)).encode("ascii")
         raw_stream = b"<< /Length " + length + b" /Length1 " + length + b" >>\nstream\n"
+        referenced = b"<< /Length 4 2 R /Length1 " + length + b" >>\nstream\n"
         streams = (
-            ("lf.pdf", raw_stream + program + b"\nendstream"),
-            ("crlf.pdf", raw_stream + program + b"\r\nendstream"),
-            ("flate.pdf", flate_stream(program)),
+            ("lf.pdf", raw_stream + program + b"\nendstream", b""),
+            ("crlf.pdf", raw_stream + program + b"\r\nendstream", b""),
+            ("flate.pdf", flate_stream(program), b""),
+            ("indirect.pdf", referenced + program + b"\r\nendstream", b"4 2 obj\n" + length + b"\nendobj\n"),
         )
-        for name, stream in streams:
+        for name, stream, length_object in streams:
             (self.root / name).write_bytes(b"%PDF-1.5\n" + b"".join([
                 pdf_object(1, b"<< /BaseFont /ABCDEF+Body /FontDescriptor 2 0 R >>"),
                 pdf_object(2, b"<< /FontFile2 3 0 R >>"),
                 pdf_object(3, stream),
+                length_object,
             ]) + b"%%EOF\n")
 
-        output = self.run_script("pdf_fonts.py", *(name for name, _ in streams))
+        output = self.run_script("pdf_fonts.py", *(name for name, _, _ in streams))
         self.assertIn("byte-identical font programs: 1/1", output)
 
     def test_font_comparison_keeps_pdfs_with_the_same_basename(self):
