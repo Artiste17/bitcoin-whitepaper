@@ -20,7 +20,7 @@ WHAT THIS DOES NOT SAY:
     period. The inference to "the whitepaper" rests on the chronology above, not on the API.
   - Whether an uploader's own fetch is counted is not documented.
   - SourceForge does not publish what it counts as a download, or how bots were filtered in 2008.
-  - Counts are bucketed by month.
+  - The API chooses daily, weekly, or monthly buckets based on the date range.
 
 Usage:  python sourceforge_download_stats.py [project] [start] [end]
 """
@@ -38,16 +38,26 @@ URL = f"https://sourceforge.net/projects/{PROJECT}/files/stats/json?start_date={
 
 d = json.loads(urllib.request.urlopen(urllib.request.Request(URL, headers=UA), timeout=120).read())
 rows = d.get("downloads", [])
+period = d.get("period", "monthly")
+heading, date_width = {
+    "daily": ("day", 10),
+    "weekly": ("week of", 10),
+    "monthly": ("month", 7),
+}.get(period, ("date", 10))
+window_start = (d.get("start_date") or START)[:10]
+window_end = (d.get("end_date") or END)[:10]
 print(f"  project   {PROJECT}")
-print(f"  window    {START} .. {END}")
+print(f"  window    {window_start} .. {window_end}")
 print(f"  updated   {d.get('stats_updated')}")
 print(f"  total     {d.get('total'):,}\n")
-print("     month      downloads")
+print(f"     {heading:<{date_width}}    downloads")
 peak = max((r[1] for r in rows), default=1) or 1
-for month, n in ((r[0][:7], r[1]) for r in rows):
-    print(f"     {month}   {n:>8}  {'#' * min(58, int(58 * n / peak)) if n else ''}")
+for date, n in rows:
+    print(f"     {date[:date_width]:<{date_width}}   {n:>8}  {'#' * min(58, int(58 * n / peak)) if n else ''}")
 
-dec = next((r[1] for r in rows if r[0][:7] == "2008-12"), None)
+dec = None
+if period == "monthly" and window_start <= "2008-12-01" and window_end >= "2008-12-31":
+    dec = next((r[1] for r in rows if r[0][:7] == "2008-12"), None)
 if dec is not None:
     print(f"\n  December 2008: {dec}")
     if PROJECT == "bitcoin":

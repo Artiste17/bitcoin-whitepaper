@@ -182,6 +182,44 @@ class NetworkVerifiers(unittest.TestCase):
                 self.assertIn("December 2008: 7", log)
                 self.assertEqual("the whitepaper" in log, project == "bitcoin")
 
+    def test_sourceforge_renders_daily_and_weekly_bucket_dates(self):
+        for period, heading in (("daily", "day"), ("weekly", "week of")):
+            with self.subTest(period=period):
+                fixture = {
+                    "period": period,
+                    "total": 7,
+                    "downloads": [["2008-12-08 00:00:00", 2], ["2008-12-15 00:00:00", 5]],
+                }
+                code, log = self.run_json(
+                    "sourceforge_download_stats.py", fixture,
+                    "https://sourceforge.net/projects/bitcoin/files/stats/json"
+                    "?start_date=2008-12-08&end_date=2008-12-21",
+                    "bitcoin", "2008-12-08", "2008-12-21",
+                )
+                self.assertIsNone(code)
+                self.assertRegex(log, rf"{heading}\s+downloads")
+                self.assertRegex(log, r"2008-12-08\s+2")
+                self.assertRegex(log, r"2008-12-15\s+5")
+                self.assertNotIn("December 2008:", log)
+
+    def test_sourceforge_labels_the_effective_window_and_omits_a_partial_month_summary(self):
+        fixture = {
+            "period": "monthly",
+            "start_date": "2008-12-01 00:00:00",
+            "end_date": "2008-12-15 00:00:00",
+            "total": 2,
+            "downloads": [["2008-12-01", 2]],
+        }
+        code, log = self.run_json(
+            "sourceforge_download_stats.py", fixture,
+            "https://sourceforge.net/projects/bitcoin/files/stats/json"
+            "?start_date=2008-11-09&end_date=2010-06-30",
+        )
+        self.assertIsNone(code)
+        self.assertIn("2008-12-01 .. 2008-12-15", log)
+        self.assertRegex(log, r"2008-12\s+2")
+        self.assertNotIn("December 2008:", log)
+
     def test_wayback_reads_origin_headers_using_head_on_the_raw_capture(self):
         origin = "https://example.test/fixture.pdf"
         timestamp = "20200101000000"
