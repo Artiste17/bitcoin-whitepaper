@@ -115,7 +115,17 @@ class LocalVerifiers(unittest.TestCase):
             b"4 beginbfchar\n<01> <D834DD1E>\n<02> <00660069>\n"
             b"<03> <0041>\n<04> <E9>\nendbfchar"
         )
+        ranged_unicode_cmap = (
+            b"2 beginbfrange\n<01> <02> <D834DD1E>\n"
+            b"<03> <04> <00660069>\nendbfrange"
+        )
+        array_cmap = (
+            b"2 beginbfrange\n<01> <03> [<D834DD1E> <00660069>\n"
+            b"<0042>]\n<04> <04> <0043>\nendbfrange"
+        )
         for name, cmap, stream, expected in (
+            ("utf16-range", ranged_unicode_cmap, content, "\U0001d11e\U0001d11ffifj"),
+            ("range-array", array_cmap, content, "\U0001d11efiBC"),
             ("flate-cr", b"1 beginbfrange\n<01> <04> <0041>\nendbfrange", content, "ABCD"),
             ("utf16", unicode_cmap, content + b"\n", "\U0001d11efiA\u00e9"),
         ):

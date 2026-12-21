@@ -61,25 +61,46 @@ def stream_of(num):
 
 
 # ---- 2. parse one ToUnicode CMap ------------------------------------------------------------
+def destination_bytes(target):
+    if len(target) == 1:
+        return bytes([int(target, 16)])
+    if len(target) % 2:
+        target += b"0"
+    return bytes.fromhex(target.decode("ascii"))
+
+
+def decode_destination(value):
+    # Preserve the fallback for malformed single-byte destinations.
+    return chr(value[0]) if len(value) == 1 else value.decode("utf-16-be", "replace")
+
+
 def parse_cmap(raw):
     t = {}
     if not raw:
         return t
     for blk in re.findall(rb"beginbfchar(.*?)endbfchar", raw, re.S):
         for source, target in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
-            if len(target) <= 2:
-                # Preserve the fallback for malformed single-byte destinations.
-                value = chr(int(target, 16))
-            else:
-                if len(target) % 2:
-                    target += b"0"
-                value = bytes.fromhex(target.decode("ascii")).decode("utf-16-be", "replace")
-            t[int(source, 16)] = value
+            t[int(source, 16)] = decode_destination(destination_bytes(target))
     for blk in re.findall(rb"beginbfrange(.*?)endbfrange", raw, re.S):
-        for a, b, c in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk):
-            lo, hi, dst = int(a, 16), int(b, 16), int(c, 16)
-            for k in range(lo, hi + 1):
-                t[k] = chr(dst + k - lo)
+        for entry in re.finditer(
+                rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(?:<([0-9A-Fa-f]+)>|\[(.*?)\])",
+                blk, re.S):
+            lower, upper, start, array = entry.groups()
+            lo, hi = int(lower, 16), int(upper, 16)
+            if array is not None:
+                targets = re.findall(rb"<([0-9A-Fa-f]*)>", array)
+                for code, target in zip(range(lo, hi + 1), targets):
+                    t[code] = decode_destination(destination_bytes(target))
+                continue
+
+            # Increment the destination bytes before decoding the full UTF-16BE string.
+            first = destination_bytes(start)
+            width = len(first)
+            initial_value = int.from_bytes(first, "big")
+            count = min(hi - lo + 1, 65536, 256 ** width - initial_value)
+            for offset in range(count):
+                value = (initial_value + offset).to_bytes(width, "big")
+                t[lo + offset] = decode_destination(value)
     return t
 
 
