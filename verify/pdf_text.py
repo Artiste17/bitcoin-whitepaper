@@ -113,13 +113,18 @@ for num, body in objs.items():
 print(f"  fonts with ToUnicode: {len(fontmaps)}   /Fn names resolved: {len(name_to_obj)}")
 
 # ---- 4. walk content streams, honouring /Tf --------------------------------------------------
+tokens = (
+    rb"/(\w+)\s+[\d.]+\s+Tf"
+    rb"|(\[.*?\]\s*TJ|<[0-9A-Fa-f]+>\s*Tj\b)"
+    rb"|\((?:[^()\\]|\\.)*\)\s*Tj"
+)
 out = []
 for num, body in objs.items():
     raw = stream_of(num)
     if not raw or b"BT" not in raw:
         continue
     cur = {}
-    for tok in re.finditer(rb"/(\w+)\s+[\d.]+\s+Tf|\[(.*?)\]\s*TJ|\((?:[^()\\]|\\.)*\)\s*Tj", raw, re.S):
+    for tok in re.finditer(tokens, raw, re.S):
         if tok.group(1):
             cur = fontmaps.get(name_to_obj.get(tok.group(1).decode(), -1), {})
         elif tok.group(2) is not None:
