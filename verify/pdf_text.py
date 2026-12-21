@@ -83,15 +83,28 @@ def parse_cmap(raw):
     return t
 
 
+def code_width(raw):
+    """Bytes per character code: 2 when every codespace range is two bytes wide, else 1."""
+    sizes = {
+        len(low) // 2
+        for blk in re.findall(rb"begincodespacerange(.*?)endcodespacerange", raw or b"", re.S)
+        for low, _ in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", blk)
+    }
+    return 2 if sizes == {2} else 1
+
+
 # ---- 3. font resource name -> its CMap ------------------------------------------------------
 fontmaps = {}
+codewidths = {}
 for num, body in objs.items():
     if b"/Type" not in body or b"/Font" not in body:
         continue
     tu = re.search(rb"/ToUnicode\s+(\d+)\s+0\s+R", body)
     if not tu:
         continue
-    fontmaps[num] = parse_cmap(stream_of(int(tu.group(1))))
+    cmap = stream_of(int(tu.group(1)))
+    fontmaps[num] = parse_cmap(cmap)
+    codewidths[num] = code_width(cmap)
 
 # map /Fn names to font objects.  The /Font value may be an inline dictionary OR an indirect
 # reference (/Font 64 0 R) pointing at a dictionary object -- this PDF uses the latter, which is
@@ -123,17 +136,18 @@ for num, body in objs.items():
     raw = stream_of(num)
     if not raw or b"BT" not in raw:
         continue
-    cur = {}
+    cur, digits = {}, 2
     for tok in re.finditer(tokens, raw, re.S):
         if tok.group(1):
-            cur = fontmaps.get(name_to_obj.get(tok.group(1).decode(), -1), {})
+            font = name_to_obj.get(tok.group(1).decode(), -1)
+            cur, digits = fontmaps.get(font, {}), 2 * codewidths.get(font, 1)
         elif tok.group(2) is not None:
             s = ""
             for hm in re.finditer(rb"<([0-9A-Fa-f]+)>|(-?\d+)", tok.group(2)):
                 if hm.group(1):
                     h = hm.group(1).decode()
-                    for i in range(0, len(h), 2):
-                        s += cur.get(int(h[i:i + 2], 16), "")
+                    for i in range(0, len(h), digits):
+                        s += cur.get(int(h[i:i + digits], 16), "")
                 elif int(hm.group(2)) < -120:
                     s += " "
             out.append(s)

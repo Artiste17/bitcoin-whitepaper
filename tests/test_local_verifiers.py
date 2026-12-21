@@ -90,6 +90,23 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text.py", sample, output)
         self.assertEqual(output.read_text(encoding="utf-8"), "AB X X")
 
+    def test_basic_text_reads_two_byte_codes_from_the_cmap_codespace(self):
+        sample = self.root / "two-byte.pdf"
+        output = self.root / "two-byte.txt"
+        two_byte = (b"1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n"
+                    b"1 beginbfrange\n<0000> <00FF> <0000>\nendbfrange")
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type0 /ToUnicode 4 0 R >>"),
+            pdf_object(2, b"<< /Type /Font /Subtype /Type1 /ToUnicode 5 0 R >>"),
+            pdf_object(3, b"<< /Font << /F1 1 0 R /F2 2 0 R >> >>"),
+            pdf_object(4, flate_stream(two_byte)),
+            pdf_object(5, flate_stream(b"1 beginbfchar\n<41> <0058>\nendbfchar")),
+            pdf_object(6, flate_stream(b"BT /F1 12 Tf <00410042> Tj /F2 12 Tf <41> Tj ET")),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text.py", sample, output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "AB X")
+
     def test_basic_text_preserves_flate_stream_bytes_and_utf16_mappings(self):
         content = b"BT /F1 12 Tf [<01020304>] TJ ET"
         # With an LF separator, this CR is the last compressed byte.
