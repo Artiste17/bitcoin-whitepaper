@@ -125,6 +125,25 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text.py", sample, output)
         self.assertEqual(output.read_text(encoding="utf-8"), "AB X")
 
+    def test_basic_text_ignores_whitespace_in_cmap_hex_strings(self):
+        sample = self.root / "cmap-whitespace.pdf"
+        output = self.root / "cmap-whitespace.txt"
+        cmap = (
+            b"1 begincodespacerange\n<01 00> <01 ff>\nendcodespacerange\n"
+            b"1 beginbfchar\n<01 01> <00 41>\nendbfchar\n"
+            b"2 beginbfrange\n<01 02> <01 03> <00 42>\n"
+            b"<01 04> <01 05> [<00\n44> <00\t45>]\nendbfrange"
+        )
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type0 /ToUnicode 3 0 R >>"),
+            pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+            pdf_object(3, flate_stream(cmap)),
+            pdf_object(4, flate_stream(b"BT /F1 12 Tf <01010102010301040105> Tj ET")),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text.py", sample, output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "ABCDE")
+
     def test_basic_text_preserves_flate_stream_bytes_and_utf16_mappings(self):
         content = b"BT /F1 12 Tf [<01020304>] TJ ET"
         # With an LF separator, this CR is the last compressed byte.

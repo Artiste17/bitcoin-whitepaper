@@ -61,6 +61,11 @@ def stream_of(num):
 
 
 # ---- 2. parse one ToUnicode CMap ------------------------------------------------------------
+PDF_WHITESPACE = b"\x00\t\n\f\r "
+hex_digits = rb"[0-9A-Fa-f" + PDF_WHITESPACE + rb"]+"
+hex_string = rb"<(" + hex_digits + rb")>"
+
+
 def destination_bytes(target):
     if len(target) == 1:
         return bytes([int(target, 16)])
@@ -124,6 +129,9 @@ for num, body in objs.items():
     if not tu:
         continue
     cmap = stream_of(int(tu.group(1)))
+    if cmap:
+        # Compact hex strings before reading both the mappings and the codespace widths.
+        cmap = re.sub(hex_string, lambda m: b"<" + m[1].translate(None, PDF_WHITESPACE) + b">", cmap)
     fontmaps[num] = parse_cmap(cmap)
     codewidths[num] = code_width(cmap)
 
@@ -147,14 +155,12 @@ for num, body in objs.items():
 print(f"  fonts with ToUnicode: {len(fontmaps)}   /Fn names resolved: {len(name_to_obj)}")
 
 # ---- 4. walk content streams, honouring /Tf --------------------------------------------------
-PDF_WHITESPACE = b"\x00\t\n\f\r "
-hex_digits = rb"[0-9A-Fa-f" + PDF_WHITESPACE + rb"]+"
 tokens = (
     rb"/(\w+)\s+[\d.]+\s+Tf"
     rb"|(\[.*?\]\s*TJ|<" + hex_digits + rb">\s*Tj\b)"
     rb"|\((?:[^()\\]|\\.)*\)\s*Tj"
 )
-hex_or_spacing = rb"<(" + hex_digits + rb")>|(-?\d+)"
+hex_or_spacing = hex_string + rb"|(-?\d+)"
 out = []
 for num, body in objs.items():
     raw = stream_of(num)
