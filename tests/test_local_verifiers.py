@@ -90,6 +90,24 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text.py", sample, output)
         self.assertEqual(output.read_text(encoding="utf-8"), "AB X X")
 
+    def test_basic_text_ignores_pdf_whitespace_and_pads_odd_hex_strings(self):
+        sample = self.root / "hex-whitespace.pdf"
+        output = self.root / "hex-whitespace.txt"
+        cmap = (
+            b"1 beginbfrange\n<01> <02> <0041>\nendbfrange\n"
+            b"1 beginbfchar\n<20> <0043>\nendbfchar"
+        )
+        content = b"BT /F1 12 Tf <0 1\n0 2> Tj [<0\x002> -200 <0\r1>] TJ <2> Tj ET"
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type1 /ToUnicode 3 0 R >>"),
+            pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+            pdf_object(3, flate_stream(cmap)),
+            pdf_object(4, flate_stream(content)),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text.py", sample, output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "AB B A C")
+
     def test_basic_text_reads_two_byte_codes_from_the_cmap_codespace(self):
         sample = self.root / "two-byte.pdf"
         output = self.root / "two-byte.txt"

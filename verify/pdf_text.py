@@ -147,11 +147,14 @@ for num, body in objs.items():
 print(f"  fonts with ToUnicode: {len(fontmaps)}   /Fn names resolved: {len(name_to_obj)}")
 
 # ---- 4. walk content streams, honouring /Tf --------------------------------------------------
+PDF_WHITESPACE = b"\x00\t\n\f\r "
+hex_digits = rb"[0-9A-Fa-f" + PDF_WHITESPACE + rb"]+"
 tokens = (
     rb"/(\w+)\s+[\d.]+\s+Tf"
-    rb"|(\[.*?\]\s*TJ|<[0-9A-Fa-f]+>\s*Tj\b)"
+    rb"|(\[.*?\]\s*TJ|<" + hex_digits + rb">\s*Tj\b)"
     rb"|\((?:[^()\\]|\\.)*\)\s*Tj"
 )
+hex_or_spacing = rb"<(" + hex_digits + rb")>|(-?\d+)"
 out = []
 for num, body in objs.items():
     raw = stream_of(num)
@@ -164,9 +167,12 @@ for num, body in objs.items():
             cur, digits = fontmaps.get(font, {}), 2 * codewidths.get(font, 1)
         elif tok.group(2) is not None:
             s = ""
-            for hm in re.finditer(rb"<([0-9A-Fa-f]+)>|(-?\d+)", tok.group(2)):
+            for hm in re.finditer(hex_or_spacing, tok.group(2)):
                 if hm.group(1):
-                    h = hm.group(1).decode()
+                    h = hm.group(1).translate(None, PDF_WHITESPACE)
+                    # A final lone hex digit is the high nibble of the last byte.
+                    if len(h) % 2:
+                        h += b"0"
                     for i in range(0, len(h), digits):
                         s += cur.get(int(h[i:i + digits], 16), "")
                 elif int(hm.group(2)) < -120:
