@@ -125,7 +125,7 @@ class LocalVerifiers(unittest.TestCase):
         self.run_script("pdf_text.py", sample, output)
         self.assertEqual(output.read_text(encoding="utf-8"), "AB X")
 
-    def test_basic_text_ignores_whitespace_in_cmap_hex_strings(self):
+    def test_text_extractors_ignore_whitespace_in_cmap_hex_strings(self):
         sample = self.root / "cmap-whitespace.pdf"
         output = self.root / "cmap-whitespace.txt"
         cmap = (
@@ -143,6 +143,10 @@ class LocalVerifiers(unittest.TestCase):
 
         self.run_script("pdf_text.py", sample, output)
         self.assertEqual(output.read_text(encoding="utf-8"), "ABCDE")
+
+        deep_output = self.root / "cmap-whitespace-deep.txt"
+        self.run_script("pdf_text_deep.py", sample, "--out", deep_output)
+        self.assertEqual(deep_output.read_text(encoding="utf-8"), "ABCDE")
 
     def test_basic_text_preserves_flate_stream_bytes_and_utf16_mappings(self):
         content = b"BT /F1 12 Tf [<01020304>] TJ ET"

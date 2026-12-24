@@ -99,6 +99,10 @@ def utf16(h):
 
 def parse_cmap(txt):
     """ToUnicode CMap -> {glyph code: str}. Handles bfchar and both bfrange forms."""
+    # Compact hex strings without changing whitespace between CMap tokens.
+    whitespace = b"\x00\t\n\f\r "
+    hex_string = rb"<([0-9A-Fa-f" + whitespace + rb"]+)>"
+    txt = re.sub(hex_string, lambda m: b"<" + m[1].translate(None, whitespace) + b">", txt)
     cmap = {}
     for blk in re.findall(rb"beginbfchar(.*?)endbfchar", txt, re.S):
         for src, dst in re.findall(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]*)>", blk):
