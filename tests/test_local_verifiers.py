@@ -200,6 +200,24 @@ class LocalVerifiers(unittest.TestCase):
         self.assertLess(output.index("ABCDEF+Body"), output.index("GHIJKL+Title"))
         self.assertIn("identical font set AND order across all inputs: True", output)
 
+    def test_font_reports_distinguish_base_font_names_with_punctuation(self):
+        normal = self.root / "normal.pdf"
+        bold = self.root / "bold.pdf"
+        source = font_pdf(b"same").replace(b"GHIJKL+Title", b"GHIJKL+Title_Serif")
+        normal.write_bytes(source.replace(b"ABCDEF+Body", b"ABCDEF+Body,Regular"))
+        bold.write_bytes(source.replace(b"ABCDEF+Body", b"ABCDEF+Body,Bold"))
+
+        for script in ("pdf_structure.py", "pdf_fonts.py"):
+            with self.subTest(script=script):
+                report = self.run_script(script, normal, bold)
+                self.assertIn("ABCDEF+Body,Regular", report)
+                self.assertIn("ABCDEF+Body,Bold", report)
+                self.assertIn("GHIJKL+Title_Serif", report)
+                if script == "pdf_structure.py":
+                    self.assertIn("identical font set AND order across all inputs: False", report)
+                else:
+                    self.assertIn("byte-identical font programs: 1/3", report)
+
     def test_structure_reports_the_latest_file_id_pair(self):
         prefix = b"%PDF-1.5\n"
         initial = prefix + b"trailer << /ID [<abcd><abcd>] >>\n%%EOF\n"
