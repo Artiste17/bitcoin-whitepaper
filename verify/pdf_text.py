@@ -11,9 +11,10 @@ sys.stdout.reconfigure(encoding="utf-8")
 PATH = sys.argv[1]
 d = open(PATH, "rb").read()
 
-# Keep a CR before the ending LF in the captured bytes: it can belong to the
-# compressed payload, and zlib accepts it as trailing data for a CRLF delimiter.
-STREAM = re.compile(rb"stream\r?\n(.*?)\nendstream", re.S)
+# The closing EOL may be CR or LF. Keep a CR before LF in the captured bytes:
+# it can belong to the compressed payload, and zlib accepts it as trailing data
+# when the delimiter is CRLF.
+STREAM = re.compile(rb"stream\r?\n(.*?)[\r\n]endstream", re.S)
 
 
 def inflate(b):

@@ -15,12 +15,12 @@ def pdf_object(number, body):
     return f"{number} 0 obj\n".encode("ascii") + body + b"\nendobj\n"
 
 
-def flate_stream(payload, extra=b""):
+def flate_stream(payload, extra=b"", *, closing_eol=b"\n"):
     compressed = zlib.compress(payload)
     length = str(len(compressed)).encode("ascii")
     return (
         b"<< /Filter /FlateDecode /Length " + length + b" " + extra
-        + b" >>\nstream\n" + compressed + b"\nendstream"
+        + b" >>\nstream\n" + compressed + closing_eol + b"endstream"
     )
 
 
@@ -143,6 +143,21 @@ class LocalVerifiers(unittest.TestCase):
 
         self.run_script("pdf_text.py", sample, output)
         self.assertEqual(output.read_text(encoding="utf-8"), "ABCDE")
+
+    def test_basic_text_reads_streams_ending_with_carriage_return(self):
+        sample = self.root / "cr-stream-end.pdf"
+        output = self.root / "cr-stream-end.txt"
+        cmap = b"1 beginbfrange\n<01> <04> <0041>\nendbfrange"
+        content = b"BT /F1 12 Tf [<01020304>] TJ ET"
+        sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Font /Subtype /Type1 /ToUnicode 3 0 R >>"),
+            pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+            pdf_object(3, flate_stream(cmap, closing_eol=b"\r")),
+            pdf_object(4, flate_stream(content, closing_eol=b"\r")),
+        ]) + b"%%EOF\n")
+
+        self.run_script("pdf_text.py", sample, output)
+        self.assertEqual(output.read_text(encoding="utf-8"), "ABCD")
 
     def test_basic_text_preserves_flate_stream_bytes_and_utf16_mappings(self):
         content = b"BT /F1 12 Tf [<01020304>] TJ ET"
