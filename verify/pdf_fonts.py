@@ -18,6 +18,14 @@ from itertools import combinations, zip_longest
 
 sys.stdout.reconfigure(encoding="utf-8")
 
+# PDF names end at whitespace or a delimiter (PDF 32000-1, 7.3.2 and 7.3.5).
+BASE_FONT = rb"/BaseFont[\x00\t\n\f\r ]*/([^\x00\t\n\f\r ()<>\[\]{}/%]+)"
+
+
+def font_name(raw):
+    """Show non-printable name bytes with PDF's hexadecimal escape."""
+    return re.sub(rb"[\x00-\x20\x7f-\xff]", lambda m: b"#%02X" % m[0][0], raw).decode("ascii")
+
 
 def font_stream_length(data, header):
     """Read a direct length or find the referenced integer object."""
@@ -36,8 +44,8 @@ def font_stream_length(data, header):
 def font_programs(path):
     d = open(path, "rb").read()
     out = {}
-    for m in re.finditer(rb"/BaseFont\s*/([A-Za-z0-9+#-]+)(.{0,400}?)/FontDescriptor\s+(\d+)\s+0\s+R", d, re.S):
-        name = m.group(1).decode()
+    for m in re.finditer(BASE_FONT + rb"(.{0,400}?)/FontDescriptor\s+(\d+)\s+0\s+R", d, re.S):
+        name = font_name(m.group(1))
         fdm = re.search(rb"(?<![0-9])" + m.group(3) + rb"\s+0\s+obj(.{0,900}?)endobj", d, re.S)
         if not fdm:
             continue

@@ -17,6 +17,14 @@ import re, sys, os
 
 sys.stdout.reconfigure(encoding="utf-8")
 
+# PDF names end at whitespace or a delimiter (PDF 32000-1, 7.3.2 and 7.3.5).
+BASE_FONT = rb"/BaseFont[\x00\t\n\f\r ]*/([^\x00\t\n\f\r ()<>\[\]{}/%]+)"
+
+
+def font_name(raw):
+    """Show non-printable name bytes with PDF's hexadecimal escape."""
+    return re.sub(rb"[\x00-\x20\x7f-\xff]", lambda m: b"#%02X" % m[0][0], raw).decode("ascii")
+
 
 def probe(path):
     d = open(path, "rb").read()
@@ -38,7 +46,7 @@ def probe(path):
         "objects": len(re.findall(rb"\n\d+ 0 obj", d)),
         "pages": len(re.findall(rb"/Type\s*/Page[^s]", d)),
         "CreationDate": cd.group(1).decode("latin-1") if cd else "(compressed)",
-        "_fonts": list(dict.fromkeys(f.decode() for f in re.findall(rb"/BaseFont\s*/([A-Za-z0-9+#-]+)", d))),
+        "_fonts": list(dict.fromkeys(font_name(name) for name in re.findall(BASE_FONT, d))),
     }
 
 
