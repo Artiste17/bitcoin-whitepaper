@@ -14,7 +14,7 @@ What it does:
 
 Usage:  python audit_published_hashes.py <doc-dir> [<doc-dir> ...] --artifacts <dir> [<dir> ...]
 Exit code 1 if any near-miss is found.
-Exit code 2 for missing or invalid directory arguments.
+Exit code 2 for missing or invalid directory arguments, or an incomplete scan.
 """
 
 # KNOWN LOOK-ALIKE (added 2026-08-06). A 2024 re-save of the 3 October 2008 draft circulates on
@@ -51,9 +51,12 @@ for directory in dict.fromkeys(doc_dirs + art_dirs):
         sys.exit(2)
 
 
+scan_errors = []
+
+
 def walk(dirs, exts=None):
     for d in dirs:
-        for root, subs, files in os.walk(d):
+        for root, subs, files in os.walk(d, onerror=scan_errors.append):
             subs[:] = [s for s in subs if s not in SKIP_DIRS]
             for f in files:
                 if exts is None or f.lower().endswith(exts):
@@ -66,9 +69,11 @@ for p in walk(art_dirs):
     try:
         if os.path.getsize(p) > 80_000_000:
             continue
-        real.setdefault(hashlib.sha256(open(p, "rb").read()).hexdigest(), []).append(p)
-    except Exception:
-        pass
+        with open(p, "rb") as artifact:
+            digest = hashlib.sha256(artifact.read()).hexdigest()
+        real.setdefault(digest, []).append(p)
+    except OSError as error:
+        scan_errors.append(error)
 print(f"  hashed {len(real):,} distinct artifacts")
 
 # --- every hash we publish ------------------------------------------------------------------------
@@ -79,9 +84,15 @@ for p in walk(doc_dirs, DOCEXT):
             hashes = {h.lower() for h in HEX64.findall(document.read())}
         for h in hashes:
             published.setdefault(h, []).append(p)
-    except Exception:
-        pass
+    except OSError as error:
+        scan_errors.append(error)
 print(f"  found  {len(published):,} distinct 64-hex strings in documents\n")
+
+if scan_errors:
+    print("error: audit incomplete because some inputs could not be read:", file=sys.stderr)
+    for message in sorted({str(error) for error in scan_errors}):
+        print(f"  {message}", file=sys.stderr)
+    sys.exit(2)
 
 confirmed = [h for h in published if h in real]
 unknown = [h for h in published if h not in real]

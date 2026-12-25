@@ -472,6 +472,27 @@ class LocalVerifiers(unittest.TestCase):
         self.assertRegex(log, r"no local artifact to check against\s+: 1")
         self.assertIn("no near-misses", log)
 
+    def test_hash_audit_reports_unreadable_inputs(self):
+        docs, artifacts, digest = self.audit_fixture()
+        (docs / "hashes.md").write_text(digest, encoding="utf-8")
+        broken_inputs = (docs / "missing-document.md", artifacts / "missing-artifact.bin")
+        try:
+            for path in broken_inputs:
+                path.symlink_to(self.root / "missing-target")
+        except (NotImplementedError, OSError) as error:
+            self.skipTest(f"cannot create symbolic links: {error}")
+
+        result = subprocess.run(
+            [sys.executable, str(VERIFY / "audit_published_hashes.py"),
+             str(docs), "--artifacts", str(artifacts)],
+            cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
+        )
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("audit incomplete", result.stderr)
+        for path in broken_inputs:
+            self.assertIn(path.name, result.stderr)
+        self.assertNotIn("no near-misses", result.stdout)
+
     def test_hash_audit_confirms_sha256_independent_of_case(self):
         docs, artifacts, digest = self.audit_fixture()
         uppercase = digest.upper()
