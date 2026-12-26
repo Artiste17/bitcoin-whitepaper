@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 import zlib
+from itertools import permutations
 from pathlib import Path
 
 
@@ -274,6 +275,42 @@ class LocalVerifiers(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("conflicting embedded font programs", result.stderr)
         self.assertEqual(result.stdout, "")
+
+    def test_font_comparison_rejects_alias_conflicts_in_every_order(self):
+        sample = self.root / "ordered-aliases.pdf"
+        streams = b"".join([
+            pdf_object(2, b"<< /FontFile2 3 0 R >>"),
+            pdf_object(3, flate_stream(font_program(b"first"))),
+            pdf_object(5, b"<< /FontFile2 6 0 R >>"),
+            pdf_object(6, flate_stream(font_program(b"other"))),
+        ])
+        bindings = (b"A,B /FontDescriptor 2", b"A#2CB /FontDescriptor 2", b"A#2CB /FontDescriptor 5")
+        for order in permutations(bindings):
+            with self.subTest(order=order):
+                fonts = b"".join(
+                    pdf_object(number, b"<< /BaseFont /" + binding + b" 0 R >>")
+                    for number, binding in enumerate(order, 7)
+                )
+                sample.write_bytes(b"%PDF-1.5\n" + fonts + streams + b"%%EOF\n")
+                result = subprocess.run(
+                    [sys.executable, str(VERIFY / "pdf_fonts.py"), str(sample), str(sample)],
+                    cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
+                )
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("conflicting embedded font programs for PDF name A,B", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    def test_font_comparison_keeps_the_last_program_for_one_spelling(self):
+        repeated = self.root / "same-spelling.pdf"
+        expected = self.root / "last-binding.pdf"
+        repeated.write_bytes(
+            font_pdf(b"first").replace(b"ABCDEF+Body", b"A,B").replace(b"GHIJKL+Title", b"A,B")
+        )
+        expected.write_bytes(
+            font_pdf(b"same").replace(b"ABCDEF+Body", b"A,B").replace(b"GHIJKL+Title", b"A,B")
+        )
+        report = self.run_script("pdf_fonts.py", repeated, expected)
+        self.assertIn("byte-identical font programs: 1/1", report)
 
     def test_font_reports_reject_invalid_pdf_name_escapes(self):
         for raw in (b"ABCDEF+Body#G0", b"ABCDEF+Body#00"):

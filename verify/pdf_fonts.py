@@ -51,6 +51,7 @@ def font_programs(path):
     d = open(path, "rb").read()
     out = {}
     spellings = {}
+    different_programs = set()
     for m in re.finditer(BASE_FONT + rb"(.{0,400}?)/FontDescriptor\s+(\d+)\s+0\s+R", d, re.S):
         spelling = m.group(1)
         name = font_name(spelling)
@@ -76,10 +77,14 @@ def font_programs(path):
             program = zlib.decompress(raw)
         except Exception:
             program = raw
-        if name in out and spelling != spellings[name] and program != out[name]:
+        name_spellings = spellings.setdefault(name, set())
+        name_spellings.add(spelling)
+        if name in out and program != out[name]:
+            different_programs.add(name)
+        # Repeated use of one spelling keeps the last program. Aliases must agree.
+        if len(name_spellings) > 1 and name in different_programs:
             raise ValueError(f"conflicting embedded font programs for PDF name {name}")
         out[name] = program
-        spellings[name] = spelling
     return out
 
 
