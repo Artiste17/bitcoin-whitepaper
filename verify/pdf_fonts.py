@@ -23,8 +23,14 @@ BASE_FONT = rb"/BaseFont[\x00\t\n\f\r ]*/([^\x00\t\n\f\r ()<>\[\]{}/%]+)"
 
 
 def font_name(raw):
-    """Show non-printable name bytes with PDF's hexadecimal escape."""
-    return re.sub(rb"[\x00-\x20\x7f-\xff]", lambda m: b"#%02X" % m[0][0], raw).decode("ascii")
+    """Decode PDF name escapes once; display bytes unambiguously (7.3.5)."""
+    if re.search(rb"#(?![0-9a-fA-F]{2})", raw):
+        raise ValueError(f"invalid PDF name escape: {raw!r}")
+    decoded = re.sub(rb"#([0-9a-fA-F]{2})", lambda m: bytes([int(m[1], 16)]), raw)
+    if b"\x00" in decoded:
+        raise ValueError(f"invalid PDF name escape (NUL): {raw!r}")
+    return re.sub(rb"[\x00-\x20\x7f-\xff#()<>\[\]{}/%]",
+                  lambda m: b"#%02X" % m[0][0], decoded).decode("ascii")
 
 
 def font_stream_length(data, header):
@@ -44,8 +50,10 @@ def font_stream_length(data, header):
 def font_programs(path):
     d = open(path, "rb").read()
     out = {}
+    spellings = {}
     for m in re.finditer(BASE_FONT + rb"(.{0,400}?)/FontDescriptor\s+(\d+)\s+0\s+R", d, re.S):
-        name = font_name(m.group(1))
+        spelling = m.group(1)
+        name = font_name(spelling)
         fdm = re.search(rb"(?<![0-9])" + m.group(3) + rb"\s+0\s+obj(.{0,900}?)endobj", d, re.S)
         if not fdm:
             continue
@@ -65,9 +73,13 @@ def font_programs(path):
             continue
         raw = d[start:end]
         try:
-            out[name] = zlib.decompress(raw)
+            program = zlib.decompress(raw)
         except Exception:
-            out[name] = raw
+            program = raw
+        if name in out and spelling != spellings[name] and program != out[name]:
+            raise ValueError(f"conflicting embedded font programs for PDF name {name}")
+        out[name] = program
+        spellings[name] = spelling
     return out
 
 
@@ -115,7 +127,11 @@ def report_differences(font, inputs):
 paths = sys.argv[1:]
 if len(paths) < 2:
     print(__doc__); sys.exit(2)
-font_sets = [font_programs(path) for path in paths]
+try:
+    font_sets = [font_programs(path) for path in paths]
+except ValueError as exc:
+    print(exc, file=sys.stderr)
+    sys.exit(1)
 labels = [os.path.basename(path) for path in paths]
 if len({label[:20] for label in labels}) < len(labels):
     labels = [f"[{index}] {label}" for index, label in enumerate(labels, 1)]

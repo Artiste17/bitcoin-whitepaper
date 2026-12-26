@@ -237,6 +237,58 @@ class LocalVerifiers(unittest.TestCase):
                 else:
                     self.assertIn("byte-identical font programs: 1/3", report)
 
+    def test_font_reports_normalize_pdf_name_escapes_once(self):
+        source = font_pdf(b"same")
+        plain = self.root / "plain.pdf"
+        escaped = self.root / "escaped.pdf"
+        literal_hash = self.root / "literal-hash.pdf"
+        different_program = self.root / "different-program.pdf"
+        plain.write_bytes(source.replace(b"ABCDEF+Body", b"ABCDEF+Body,Bold"))
+        escaped.write_bytes(source.replace(b"ABCDEF+Body", b"ABCDEF+Body#2cBold"))
+        literal_hash.write_bytes(source.replace(b"ABCDEF+Body", b"ABCDEF+Body#232cBold"))
+        different_program.write_bytes(font_pdf(b"different").replace(b"ABCDEF+Body", b"ABCDEF+Body#2CBold"))
+
+        for script in ("pdf_structure.py", "pdf_fonts.py"):
+            with self.subTest(script=script):
+                report = self.run_script(script, plain, escaped)
+                self.assertIn("ABCDEF+Body,Bold", report)
+                if script == "pdf_structure.py":
+                    self.assertIn("identical font set AND order across all inputs: True", report)
+                    self.assertIn("identical font set AND order across all inputs: False",
+                                  self.run_script(script, plain, literal_hash))
+                else:
+                    self.assertIn("byte-identical font programs: 2/2", report)
+                    self.assertIn("byte-identical font programs: 1/3",
+                                  self.run_script(script, plain, literal_hash))
+                    self.assertIn("byte-identical font programs: 1/2",
+                                  self.run_script(script, plain, different_program))
+
+    def test_font_comparison_rejects_conflicting_programs_for_name_aliases(self):
+        sample = self.root / "conflicting.pdf"
+        sample.write_bytes(font_pdf(b"different").replace(b"ABCDEF+Body", b"A#2CB")
+                           .replace(b"GHIJKL+Title", b"A,B"))
+        result = subprocess.run(
+            [sys.executable, str(VERIFY / "pdf_fonts.py"), str(sample), str(sample)],
+            cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("conflicting embedded font programs", result.stderr)
+        self.assertEqual(result.stdout, "")
+
+    def test_font_reports_reject_invalid_pdf_name_escapes(self):
+        for raw in (b"ABCDEF+Body#G0", b"ABCDEF+Body#00"):
+            bad = self.root / "bad.pdf"
+            bad.write_bytes(font_pdf(b"same").replace(b"ABCDEF+Body", raw))
+            for script in ("pdf_structure.py", "pdf_fonts.py"):
+                with self.subTest(script=script, raw=raw):
+                    result = subprocess.run(
+                        [sys.executable, str(VERIFY / script), str(bad), str(bad)],
+                        cwd=self.root, capture_output=True, encoding="utf-8", timeout=15,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("invalid PDF name escape", result.stderr)
+                    self.assertEqual(result.stdout, "")
+
     def test_structure_reports_the_latest_file_id_pair(self):
         prefix = b"%PDF-1.5\n"
         initial = prefix + b"trailer << /ID [<abcd><abcd>] >>\n%%EOF\n"

@@ -22,8 +22,14 @@ BASE_FONT = rb"/BaseFont[\x00\t\n\f\r ]*/([^\x00\t\n\f\r ()<>\[\]{}/%]+)"
 
 
 def font_name(raw):
-    """Show non-printable name bytes with PDF's hexadecimal escape."""
-    return re.sub(rb"[\x00-\x20\x7f-\xff]", lambda m: b"#%02X" % m[0][0], raw).decode("ascii")
+    """Decode PDF name escapes once; display bytes unambiguously (7.3.5)."""
+    if re.search(rb"#(?![0-9a-fA-F]{2})", raw):
+        raise ValueError(f"invalid PDF name escape: {raw!r}")
+    decoded = re.sub(rb"#([0-9a-fA-F]{2})", lambda m: bytes([int(m[1], 16)]), raw)
+    if b"\x00" in decoded:
+        raise ValueError(f"invalid PDF name escape (NUL): {raw!r}")
+    return re.sub(rb"[\x00-\x20\x7f-\xff#()<>\[\]{}/%]",
+                  lambda m: b"#%02X" % m[0][0], decoded).decode("ascii")
 
 
 def probe(path):
@@ -53,7 +59,11 @@ def probe(path):
 paths = sys.argv[1:]
 if not paths:
     print(__doc__); sys.exit(2)
-rows = [probe(path) for path in paths]
+try:
+    rows = [probe(path) for path in paths]
+except ValueError as exc:
+    print(exc, file=sys.stderr)
+    sys.exit(1)
 labels = [os.path.basename(path) for path in paths]
 if len({label[:24] for label in labels}) < len(labels):
     labels = [f"[{index}] {label}" for index, label in enumerate(labels, 1)]
