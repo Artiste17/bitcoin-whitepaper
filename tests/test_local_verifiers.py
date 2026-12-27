@@ -424,6 +424,33 @@ class LocalVerifiers(unittest.TestCase):
         self.assertEqual(output.read_text(encoding="utf-8"), "AB\u03a9fi\U0001f600")
         self.assertIn("'AB': 1 hits", log)
 
+    def test_deep_text_preserves_pdf_literal_string_bytes(self):
+        sample = self.root / "literal-escapes.pdf"
+        output = self.root / "literal-escapes.txt"
+        # Give LF and CR distinct glyphs so newline translation cannot hide a mismatch.
+        cmap = b"2 beginbfchar\n<0A> <004C>\n<0D> <0052>\nendbfchar"
+        for separator, expected in (
+            (b"\\\n", "AB"),
+            (b"\\\r", "AB"),
+            (b"\\\r\n", "AB"),
+            (b"\n", "ALB"),
+            (b"\r", "ALB"),
+            (b"\r\n", "ALB"),
+            (b"\\Z", "AZB"),
+            (b"\\r", "ARB"),
+            (b"\\050", "A(B"),
+        ):
+            with self.subTest(separator=separator):
+                content = b"BT /F1 12 Tf (A" + separator + b"B) Tj ET"
+                sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+                    pdf_object(1, b"<< /Type /Font /Subtype /Type1 /ToUnicode 3 0 R >>"),
+                    pdf_object(2, b"<< /Font << /F1 1 0 R >> >>"),
+                    pdf_object(3, flate_stream(cmap)),
+                    pdf_object(4, flate_stream(content)),
+                ]) + b"%%EOF\n")
+                self.run_script("pdf_text_deep.py", sample, "--out", output)
+                self.assertEqual(output.read_text(encoding="utf-8"), expected)
+
     def test_deep_text_does_not_reuse_the_map_of_the_previous_font(self):
         sample = self.root / "font-switch.pdf"
         output = self.root / "font-switch.txt"

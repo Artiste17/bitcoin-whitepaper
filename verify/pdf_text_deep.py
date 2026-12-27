@@ -138,13 +138,16 @@ def parse_cmap(txt):
 
 
 def unescape(s):
-    """PDF literal string escapes, including 1-3 digit octal."""
+    """Decode PDF literal string bytes (PDF 32000-1, 7.3.4.2)."""
     esc = {b"n": 10, b"r": 13, b"t": 9, b"b": 8, b"f": 12, b"(": 40, b")": 41, b"\\": 92}
     out, i = bytearray(), 0
     while i < len(s):
         c = s[i:i + 1]
         if c == b"\\" and i + 1 < len(s):
             nxt = s[i + 1:i + 2]
+            if nxt in (b"\r", b"\n"):
+                i += 3 if s[i + 1:i + 3] == b"\r\n" else 2
+                continue
             if nxt in esc:
                 out.append(esc[nxt])
                 i += 2
@@ -154,7 +157,13 @@ def unescape(s):
                 out.append(int(octm.group(), 8) & 0xFF)
                 i += 1 + len(octm.group())
                 continue
-            i += 2
+            # An unrecognized escape discards only the backslash.
+            i += 1
+            continue
+        if c == b"\r":
+            # An unescaped EOL is a single LF before the font mapping.
+            out.append(10)
+            i += 2 if s[i + 1:i + 2] == b"\n" else 1
             continue
         out.append(s[i])
         i += 1
@@ -173,7 +182,7 @@ def decode(raw, cmap, two_byte):
 
 
 TOKENS = (rb"/(\w+)\s+[\d.-]+\s+Tf"
-          rb"|\((?:[^()\\]|\\.)*\)"
+          rb"|\((?:[^()\\]|\\[\s\S])*\)"
           rb"|<([0-9A-Fa-f\s]+)>"
           rb"|\bTd\b|\bTD\b"
           # T* ends in punctuation. Match PDF token boundaries and leave names such as /T* alone.
