@@ -73,13 +73,14 @@ class NetworkVerifiers(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.output = Path(temp.name) / "carved.pdf"
 
-    def run_script(self, name, response, url, *args, method="GET"):
+    def run_script(self, name, response, url, *args, method="GET",
+                   request_target="urllib.request.urlopen"):
         script = str(VERIFY / name)
         code = None
         with contextlib.ExitStack() as stack:
             stdout = stack.enter_context(io.TextIOWrapper(io.BytesIO(), encoding="utf-8"))
             stack.enter_context(patch.object(sys, "argv", [script, *(str(arg) for arg in args)]))
-            urlopen = stack.enter_context(patch("urllib.request.urlopen", return_value=response))
+            urlopen = stack.enter_context(patch(request_target, return_value=response))
             stack.enter_context(contextlib.redirect_stdout(stdout))
             stack.enter_context(warnings.catch_warnings())
             warnings.filterwarnings(
@@ -225,16 +226,16 @@ class NetworkVerifiers(unittest.TestCase):
         timestamp = "20200101000000"
         origin_date = "Sat, 01 Jan 2000 00:00:00 GMT"
         replay_date = "Wed, 01 Jan 2020 00:00:00 GMT"
-        response = SimpleNamespace(headers={
+        response = contextlib.nullcontext(SimpleNamespace(headers={
             "X-Archive-Orig-Last-Modified": origin_date,
             "X-Archive-Orig-Content-Length": "123",
             "Last-Modified": replay_date,
             "Content-Length": "999",
-        })
+        }))
         code, log = self.run_script(
             "wayback_orig_headers.py", response,
             f"https://web.archive.org/web/{timestamp}id_/{origin}",
-            timestamp, origin, method="HEAD",
+            timestamp, origin, method="HEAD", request_target="urllib.request.OpenerDirector.open",
         )
         self.assertIsNone(code)
         self.assertIn(origin_date, log)
