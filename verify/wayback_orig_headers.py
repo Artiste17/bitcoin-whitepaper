@@ -56,6 +56,16 @@ KNOWN = [
     ("20131008120148", "http://ufpr.dl.sourceforge.net:80/project/bitcoin/Design%20Paper/bitcoin.pdf/bitcoin.pdf"),
 ]
 
+
+class HeadRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None and req.get_method() == "HEAD":
+            # Keep the header probe from becoming a full GET on redirect.
+            redirected.method = "HEAD"
+        return redirected
+
+
 parser = argparse.ArgumentParser(description="Read original HTTP headers from Wayback Machine captures.")
 parser.add_argument("--whitepaper", action="store_true", help="check the known whitepaper captures (default)")
 parser.add_argument("captures", nargs="*", metavar="CAPTURE", help="timestamp and original URL for each capture")
@@ -65,15 +75,16 @@ if args.whitepaper and args.captures:
 if len(args.captures) % 2:
     parser.error("provide a timestamp and URL for every capture")
 pairs = list(zip(args.captures[0::2], args.captures[1::2])) if args.captures else KNOWN
+opener = urllib.request.build_opener(HeadRedirectHandler())
 
 print(f"  {'capture':16s} {'orig Last-Modified':34s} {'length':>10s}  url")
 print("  " + "-" * 108)
 observed_dates = []
 for ts, url in pairs:
-    req = urllib.request.Request(f"https://web.archive.org/web/{ts}id_/{url}", headers=UA)
-    req.get_method = lambda: "HEAD"
+    req = urllib.request.Request(f"https://web.archive.org/web/{ts}id_/{url}", headers=UA, method="HEAD")
     try:
-        h = urllib.request.urlopen(req, timeout=90).headers
+        with opener.open(req, timeout=90) as response:
+            h = response.headers
     except Exception as e:
         print(f"  {ts:16s} {str(e)[:34]:34s} {'—':>10s}  {url[:52]}")
         continue
