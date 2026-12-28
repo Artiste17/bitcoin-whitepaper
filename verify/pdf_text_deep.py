@@ -181,6 +181,13 @@ def decode(raw, cmap, two_byte):
     return "".join(cmap.get(b, chr(b) if 32 <= b < 127 else "") for b in raw)
 
 
+PDF_SPACE = rb"[\x00\t\n\f\r ]"
+PDF_TOKEN_END = rb"(?=$|[\x00\t\n\f\r ()<>\[\]{}/%])"
+FONT_DESCRIPTOR = re.compile(rb"/Type" + PDF_SPACE + rb"*/FontDescriptor" + PDF_TOKEN_END)
+FONT_PROGRAM = re.compile(
+    rb"/FontFile[23]?" + PDF_SPACE + rb"+(\d+)" + PDF_SPACE + rb"+\d+" + PDF_SPACE + rb"+R" + PDF_TOKEN_END
+)
+
 TOKENS = (rb"/(\w+)\s+[\d.-]+\s+Tf"
           rb"|\((?:[^()\\]|\\[\s\S])*\)"
           rb"|<([0-9A-Fa-f\s]+)>"
@@ -212,9 +219,15 @@ def extract(path):
             if int(ref) in cmaps:
                 resmap[name] = int(ref)
 
+    # Binary font programs can contain bytes that look like PDF text operators.
+    font_programs = set()
+    for head, _blob in objs.values():
+        if FONT_DESCRIPTOR.search(head):
+            font_programs.update(int(ref) for ref in FONT_PROGRAM.findall(head))
+
     chunks = []
-    for _num, (_head, blob) in objs.items():
-        if not blob or (b"Tj" not in blob and b"TJ" not in blob):
+    for num, (_head, blob) in objs.items():
+        if num in font_programs or not blob or (b"Tj" not in blob and b"TJ" not in blob):
             continue
         cur = None
         for m in re.finditer(TOKENS, blob):

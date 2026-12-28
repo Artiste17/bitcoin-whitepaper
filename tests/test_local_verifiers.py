@@ -488,6 +488,22 @@ class LocalVerifiers(unittest.TestCase):
                 self.run_script("pdf_text_deep.py", sample, "--out", output)
                 self.assertEqual(output.read_text(encoding="utf-8"), expected)
 
+    def test_deep_text_ignores_embedded_font_programs(self):
+        sample = self.root / "font-program-text.pdf"
+        output = self.root / "font-program-text.txt"
+        for key in (b"FontFile", b"FontFile2", b"FontFile3"):
+            with self.subTest(key=key):
+                sample.write_bytes(b"%PDF-1.5\n" + b"".join([
+                    pdf_object(1, b"<< /Type /Font /FontDescriptor 5 0 R >>"),
+                    pdf_object(2, b"<< /Type /Page /Contents 3 0 R "
+                               b"/Resources << /Font << /F1 1 0 R >> >> >>"),
+                    pdf_object(3, flate_stream(b"BT /F1 12 Tf (Visible text) Tj ET")),
+                    pdf_object(4, flate_stream(b"\x00\x01\x00\x00BT (Font program bytes) Tj ET")),
+                    pdf_object(5, b"<< /Type/FontDescriptor/" + key + b" 4 0 R >>"),
+                ]) + b"%%EOF\n")
+                self.run_script("pdf_text_deep.py", sample, "--out", output)
+                self.assertEqual(output.read_text(encoding="utf-8"), "Visible text")
+
     def test_deep_text_does_not_reuse_the_map_of_the_previous_font(self):
         sample = self.root / "font-switch.pdf"
         output = self.root / "font-switch.txt"
