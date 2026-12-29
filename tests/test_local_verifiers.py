@@ -341,6 +341,20 @@ class LocalVerifiers(unittest.TestCase):
         output = self.run_script("pdf_structure.py", *files)
         self.assertRegex(output, r"(?m)^\s*ID\[0\]==ID\[1\][ \t]+yes[ \t]+no[ \t]+yes[ \t]+absent$")
 
+    def test_structure_compares_decoded_hex_file_ids(self):
+        prefix = b"%PDF-1.5\n"
+        initial = prefix + b"trailer << /ID [<abcd><abcd>] >>\n%%EOF\n"
+        files = {
+            "wrapped.pdf": prefix + b"trailer << /ID\x00[<AB C\tD><ab\ncd>] >>\n%%EOF\n",
+            "updated.pdf": initial + b"trailer << /Prev 9 /ID [<ab cd><ab\fce>] >>\n%%EOF\n",
+            "odd-digit.pdf": prefix + b"trailer << /ID [<abc><ABC0>] >>\n%%EOF\n",
+        }
+        for name, data in files.items():
+            (self.root / name).write_bytes(data)
+
+        output = self.run_script("pdf_structure.py", *files)
+        self.assertRegex(output, r"(?m)^\s*ID\[0\]==ID\[1\][ \t]+yes[ \t]+no[ \t]+yes$")
+
     def test_structure_keeps_pdfs_with_the_same_basename(self):
         first = Path("draft") / "bitcoin.pdf"
         second = Path("canonical") / "bitcoin.pdf"

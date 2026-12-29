@@ -3,7 +3,7 @@
 These fields record structural observations used in the whitepaper comparisons:
 
   PDF version / linearization / /ObjStm / /XRef   -> era and generation of the producing tool
-  /ID[0] == /ID[1]                                -> equality of the last hex file ID pair found
+  /ID[0] == /ID[1]                                -> byte equality of the last hex file ID pair found
   embedded font subset prefixes, IN ORDER         -> same application, same font environment,
                                                      same document lineage
 
@@ -19,6 +19,21 @@ sys.stdout.reconfigure(encoding="utf-8")
 
 # PDF names end at whitespace or a delimiter (PDF 32000-1, 7.3.2 and 7.3.5).
 BASE_FONT = rb"/BaseFont[\x00\t\n\f\r ]*/([^\x00\t\n\f\r ()<>\[\]{}/%]+)"
+PDF_WHITESPACE = b"\x00\t\n\f\r "
+OPTIONAL_SPACE = rb"[" + PDF_WHITESPACE + rb"]*"
+HEX_STRING = rb"<([0-9A-Fa-f" + PDF_WHITESPACE + rb"]*)>"
+FILE_ID_PAIR = re.compile(
+    rb"/ID" + OPTIONAL_SPACE + rb"\[" + OPTIONAL_SPACE
+    + HEX_STRING + OPTIONAL_SPACE + HEX_STRING + OPTIONAL_SPACE + rb"\]"
+)
+
+
+def decode_hex_string(raw):
+    """Decode a PDF hexadecimal string (PDF 32000-1, 7.3.4.3)."""
+    digits = raw.translate(None, PDF_WHITESPACE)
+    if len(digits) % 2:
+        digits += b"0"
+    return bytes.fromhex(digits.decode("ascii"))
 
 
 def font_name(raw):
@@ -34,12 +49,12 @@ def font_name(raw):
 
 def probe(path):
     d = open(path, "rb").read()
-    ids = re.findall(rb"/ID\s*\[\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\]", d)
+    ids = FILE_ID_PAIR.findall(d)
     id_equality = "absent"
     if ids:
         # Incremental updates leave the older trailer in the file.
         original_id, current_id = ids[-1]
-        id_equality = "yes" if original_id.lower() == current_id.lower() else "no"
+        id_equality = "yes" if decode_hex_string(original_id) == decode_hex_string(current_id) else "no"
     cd = re.search(rb"/CreationDate\s*\(([^)]*)\)", d)
     return {
         "bytes": len(d),
