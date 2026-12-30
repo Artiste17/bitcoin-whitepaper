@@ -728,3 +728,21 @@ class LocalVerifiers(unittest.TestCase):
         )
         self.assertIn("1 NEAR-MISS(ES)", log)
         self.assertIn("shared prefix 8 chars", log)
+
+    def test_structure_counts_only_complete_pdf_page_type_names(self):
+        other_types = self.root / "other-types.pdf"
+        actual_pages = self.root / "page-types.pdf"
+        other_types.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type /Pages /Count 0 >>"),
+            pdf_object(2, b"<< /Type /PageLabel >>"),
+            pdf_object(3, b"<< /Type /Page#20 >>"),
+        ]) + b"%%EOF\n")
+        actual_pages.write_bytes(b"%PDF-1.5\n" + b"".join([
+            pdf_object(1, b"<< /Type/Page>>"),
+            pdf_object(2, b"<< /Type\x00/Page/Parent 4 0 R >>"),
+            pdf_object(3, b"<< /Type% page dictionary\r\n/Page /Parent 4 0 R >>"),
+            pdf_object(4, b"<< /Type /Pages /Count 3 >>"),
+        ]) + b"%%EOF\n")
+
+        report = self.run_script("pdf_structure.py", other_types, actual_pages)
+        self.assertRegex(report, r"(?m)^[ \t]*pages[ \t]+0[ \t]+3$")
