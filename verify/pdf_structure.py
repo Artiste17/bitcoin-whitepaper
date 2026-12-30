@@ -4,6 +4,7 @@ These fields record structural observations used in the whitepaper comparisons:
 
   PDF version / linearization / /ObjStm / /XRef   -> era and generation of the producing tool
   /ID[0] == /ID[1]                                -> byte equality of the last hex file ID pair found
+  objects                                       -> indirect object headers at the start of raw lines
   embedded font subset prefixes, IN ORDER         -> same application, same font environment,
                                                      same document lineage
 
@@ -31,6 +32,14 @@ HEX_STRING = rb"<([0-9A-Fa-f" + PDF_WHITESPACE + rb"]*)>"
 FILE_ID_PAIR = re.compile(
     rb"/ID" + OPTIONAL_SPACE + rb"\[" + OPTIONAL_SPACE
     + HEX_STRING + OPTIONAL_SPACE + HEX_STRING + OPTIONAL_SPACE + rb"\]"
+)
+
+# PDF 32000-1, 7.2 and 7.3.10: whitespace or comments separate the tokens.
+OBJECT_SEPARATOR = rb"(?:[" + PDF_WHITESPACE + rb"]|%[^\r\n]*[\r\n])+"
+OBJECT_HEADER = re.compile(
+    rb"(?:^|[\r\n])[\x00\t\f ]*0*[1-9][0-9]*"
+    + OBJECT_SEPARATOR + rb"[0-9]+" + OBJECT_SEPARATOR + rb"obj"
+    + rb"(?=[" + PDF_WHITESPACE + rb"()<>\[\]{}/%]|$)"
 )
 
 
@@ -70,7 +79,7 @@ def probe(path):
         "XRef stm (1.5+)": len(re.findall(rb"/XRef", d)),
         "ID[0]==ID[1]": id_equality,
         "XMP": "yes" if (b"<?xpacket" in d or b"Adobe XMP" in d) else "no",
-        "objects": len(re.findall(rb"\n\d+ 0 obj", d)),
+        "objects": len(OBJECT_HEADER.findall(d)),
         "pages": len(PAGE_TYPE.findall(d)),
         "CreationDate": cd.group(1).decode("latin-1") if cd else "(compressed)",
         "_fonts": list(dict.fromkeys(font_name(name) for name in re.findall(BASE_FONT, d))),

@@ -760,3 +760,24 @@ class LocalVerifiers(unittest.TestCase):
 
         report = self.run_script("pdf_structure.py", other_types, actual_pages)
         self.assertRegex(report, r"(?m)^[ \t]*pages[ \t]+0[ \t]+3$")
+
+    def test_structure_counts_indirect_object_headers(self):
+        object_body = pdf_object(1, b"<<>>")
+        samples = {
+            "lf": object_body,
+            "cr": object_body.replace(b"\n", b"\r"),
+            "crlf": object_body.replace(b"\n", b"\r\n"),
+            "spacing": b"  1\t0  obj<<>>\nendobj\n",
+            "generation": b"1 2 obj\n<<>>\nendobj\n",
+            "comment": b"1% object number\r0 obj\n<<>>\nendobj\n",
+            "literal": pdf_object(1, b"(\n2 0 object\n)"),
+        }
+        paths = []
+        for name, body in samples.items():
+            path = self.root / f"{name}.pdf"
+            eol = {"cr": b"\r", "crlf": b"\r\n"}.get(name, b"\n")
+            path.write_bytes(b"%PDF-1.5" + eol + body + b"%%EOF" + eol)
+            paths.append(path)
+
+        report = self.run_script("pdf_structure.py", *paths)
+        self.assertRegex(report, r"(?m)^[ \t]*objects(?:[ \t]+1){7}$")
