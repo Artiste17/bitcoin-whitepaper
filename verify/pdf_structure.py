@@ -17,6 +17,12 @@ import re, sys, os
 
 sys.stdout.reconfigure(encoding="utf-8")
 
+# Count literal page-type markers in the raw bytes. Comments can separate tokens,
+# and a PDF name ends at whitespace or a delimiter.
+PAGE_TYPE = re.compile(
+    rb"/Type(?:[\x00\t\n\f\r ]|%[^\r\n]*[\r\n])*/Page(?=[\x00\t\n\f\r ()<>\[\]{}/%]|$)"
+)
+
 # PDF names end at whitespace or a delimiter (PDF 32000-1, 7.3.2 and 7.3.5).
 BASE_FONT = rb"/BaseFont[\x00\t\n\f\r ]*/([^\x00\t\n\f\r ()<>\[\]{}/%]+)"
 PDF_WHITESPACE = b"\x00\t\n\f\r "
@@ -65,7 +71,7 @@ def probe(path):
         "ID[0]==ID[1]": id_equality,
         "XMP": "yes" if (b"<?xpacket" in d or b"Adobe XMP" in d) else "no",
         "objects": len(re.findall(rb"\n\d+ 0 obj", d)),
-        "pages": len(re.findall(rb"/Type\s*/Page[^s]", d)),
+        "pages": len(PAGE_TYPE.findall(d)),
         "CreationDate": cd.group(1).decode("latin-1") if cd else "(compressed)",
         "_fonts": list(dict.fromkeys(font_name(name) for name in re.findall(BASE_FONT, d))),
     }
