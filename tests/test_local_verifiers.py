@@ -1,4 +1,5 @@
 import hashlib
+import os
 import struct
 import subprocess
 import sys
@@ -617,6 +618,28 @@ class LocalVerifiers(unittest.TestCase):
         self.assertRegex(log, r"CONFIRMED against a local artifact\s+: 1")
         self.assertRegex(log, r"no local artifact to check against\s+: 1")
         self.assertIn("no near-misses", log)
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "requires POSIX named pipes")
+    def test_hash_audit_skips_named_pipes(self):
+        docs, artifacts, digest = self.audit_fixture()
+        (docs / "hashes.md").write_text(digest, encoding="utf-8")
+        command = [
+            sys.executable, str(VERIFY / "audit_published_hashes.py"),
+            str(docs), "--artifacts", str(artifacts),
+        ]
+
+        for pipe in (artifacts / "input.bin", docs / "notes.md"):
+            with self.subTest(pipe=pipe.name):
+                os.mkfifo(pipe)
+                try:
+                    result = subprocess.run(
+                        command, cwd=self.root, capture_output=True, encoding="utf-8", timeout=5,
+                    )
+                finally:
+                    pipe.unlink()
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertRegex(result.stdout, r"CONFIRMED against a local artifact\s*:\s*1\n")
+                self.assertIn("no near-misses", result.stdout)
 
     def test_hash_audit_reports_unreadable_inputs(self):
         docs, artifacts, digest = self.audit_fixture()

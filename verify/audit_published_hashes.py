@@ -12,6 +12,8 @@ What it does:
   4. flags NEAR-MISSES: a published hash differing from a real artifact's hash by one digit or
      sharing a long prefix after leading zeros may be a typo or a stale paste
 
+The document and artifact scans read regular files.
+
 Usage:  python audit_published_hashes.py <doc-dir> [<doc-dir> ...] --artifacts <dir> [<dir> ...]
 Exit code 1 if any near-miss is found.
 Exit code 2 for missing or invalid directory arguments, or an incomplete scan.
@@ -24,7 +26,7 @@ Exit code 2 for missing or invalid directory arguments, or an incomplete scan.
 #     188,867 bytes  sha256 f5aa8f4b8ea559d4e37052ee6c5b398bc9e1fff86f99ad1d9e3e0a6f64b63c96
 #     the genuine draft: 183,697 bytes  sha256 427c63b364c6db914cf23072a09ffd53ee078397b7c6ab2d604e12865a982faa
 
-import hashlib, os, re, sys
+import hashlib, os, re, stat, sys
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -58,17 +60,25 @@ def walk(dirs, exts=None):
     for d in dirs:
         for root, subs, files in os.walk(d, onerror=scan_errors.append):
             subs[:] = [s for s in subs if s not in SKIP_DIRS]
-            for f in files:
-                if exts is None or f.lower().endswith(exts):
-                    yield os.path.join(root, f)
+            for name in files:
+                if exts is not None and not name.lower().endswith(exts):
+                    continue
+                path = os.path.join(root, name)
+                try:
+                    info = os.stat(path)
+                except OSError as error:
+                    scan_errors.append(error)
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    yield path, info.st_size
 
 
 # --- every hash we actually have an artifact for -------------------------------------------------
 real = {}
-for p in walk(art_dirs):
+for p, size in walk(art_dirs):
+    if size > 80_000_000:
+        continue
     try:
-        if os.path.getsize(p) > 80_000_000:
-            continue
         with open(p, "rb") as artifact:
             digest = hashlib.sha256(artifact.read()).hexdigest()
         real.setdefault(digest, []).append(p)
@@ -78,7 +88,7 @@ print(f"  hashed {len(real):,} distinct artifacts")
 
 # --- every hash we publish ------------------------------------------------------------------------
 published = {}
-for p in walk(doc_dirs, DOCEXT):
+for p, _ in walk(doc_dirs, DOCEXT):
     try:
         with open(p, encoding="utf-8", errors="replace") as document:
             hashes = {h.lower() for h in HEX64.findall(document.read())}
